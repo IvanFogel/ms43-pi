@@ -2,7 +2,10 @@
 import subprocess as sp
 import tarfile
 
-import fetch
+if __package__:
+    from . import fetch
+else:
+    import fetch
 
 
 def export(root):
@@ -14,7 +17,7 @@ def export(root):
             raise ValueError(f"Bad runtime input: {deb.name}")
         emulator = deb.name.startswith("qemu-user_")
         with sp.Popen(["bsdtar", "-xOf", str(deb), "data.tar.*"], stdout=sp.PIPE) as archive:
-            with tarfile.open(fileobj=archive.stdout, mode="r|*") as tf:
+            with archive.stdout, tarfile.open(fileobj=archive.stdout, mode="r|*") as tf:
                 for member in tf:
                     name = member.name.removeprefix("./")
                     if name.startswith("usr/share/doc/") and name.endswith("/copyright"):

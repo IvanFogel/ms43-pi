@@ -18,6 +18,24 @@ IMAGE = ROOT / "out/ms43pi.img"
 
 
 class TunerExportTest(unittest.TestCase):
+    def test_compatibility_runtime_content_and_library_links_must_match(self):
+        with tempfile.TemporaryDirectory() as folder:
+            expected, installed = (Path(folder) / name for name in ("from-debs", "from-image"))
+            expected.mkdir()
+            (expected / "lib.so").write_bytes(b"binary")
+            (expected / "alias").symlink_to("lib.so")
+            shutil.copytree(expected, installed, symlinks=True)
+            kit.compare_compat(expected, installed)
+            (installed / "alias").unlink()
+            (installed / "alias").symlink_to("other")
+            with self.assertRaises(ValueError):
+                kit.compare_compat(expected, installed)
+            (installed / "alias").unlink()
+            (installed / "alias").symlink_to("lib.so")
+            (installed / "lib.so").write_bytes(b"wrong")
+            with self.assertRaises(ValueError):
+                kit.compare_compat(expected, installed)
+
     def test_only_credited_definitions_and_reproducible_overlay(self):
         with tempfile.TemporaryDirectory() as folder:
             tree = Path(folder)
@@ -54,6 +72,19 @@ class KitTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(dir=ROOT / ".build")
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
+
+    @unittest.skipUnless((ROOT / ".build/os-sources/debs").is_dir(), "Needs firmware cache")
+    def test_image_release_has_hardware_notices_and_traceable_compatibility_inputs(self):
+        kit.check_os(IMAGE, kit.check_blank(IMAGE), self.work, offline=True)
+        records = (self.work / "os-sources.tsv").read_text().splitlines()[1:]
+        self.assertEqual(len([s for s in records if s.startswith("os\t")]),
+                         len((self.work / "os-packages.tsv").read_text().splitlines()))
+        self.assertEqual(len([s for s in records if s.startswith("compat\t")]),
+                         len((ROOT / "image/compat.lock").read_text().splitlines()))
+        self.assertTrue(any(s.startswith("compat\tqemu-user\tarm64\t") for s in records))
+        for name in ("LICENCE.broadcom.txt", "keyboard-LICENSE.txt", "LICENSE.qcom.txt", "firmware-files.tsv"):
+            self.assertGreater((self.work / "firmware" / name).stat().st_size, 0)
+        self.assertFalse(list((self.work / "firmware").rglob("*.bin")))
 
     def test_blank_build_and_personalized_media_are_distinct(self):
         partitions = kit.check_blank(IMAGE)

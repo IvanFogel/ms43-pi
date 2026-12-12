@@ -92,11 +92,19 @@ With the shared bench supply off and the Pi idle, the installed loader accepted 
 - The pinned SSH connection and authenticated Bluetooth link worked after each restart. The link reported activation and the expected running revision. Clock synchronisation succeeded. Low voltage recurred at startup and the board capped its CPU at 900 MHz. The alarm cleared before the follow-up checks.
 - Flasher opened with a soft pending signal limit of one and no temporary garbage-collection override. The saved licence still matched the import. Closing the idle window returned control to the logger, and all stored files passed a final comparison. This update made no ECU changes.
 
+## OS source verification
+
+The 12 December 2026 image lists 838 installed packages. The separate Flasher compatibility runtime uses 43 inputs including QEMU. The combined inventory contains 526 source versions across 523 source package names. Three libraries have different versions for the two architectures. The release index keeps both versions of glibc, libdrm and OpenSSL.
+
+The checked Debian and Raspberry Pi repository signatures authenticated the source indexes. Each source descriptor matched the exact name, version and SHA-256. All 1,662 different files matched the repository digests. In an isolated environment without network access, Debian's `dpkg-source` extracted all 526 packages. Each had `debian/control`, `debian/rules` and a changelog matching its version. This check covers source availability and extraction. No complete OS rebuild from these sources was attempted.
+
+The firmware comparison covered 739 regular files under `/usr/lib/firmware` and `/usr/lib/raspi-firmware`, their links, the selected Wi-Fi and regulatory alternatives, and the 11 original package notices. The boot partition's Broadcom licence, boot code, fixup and start files matched the packaged copies. Review the [firmware terms](../notices/THIRD_PARTY.md#firmware-on-the-sd-card) when changing hardware or package versions.
+
 ## Reproduce the checks
 
 See [build instructions](BUILD.md) for the unit, decoder, APK and boot commands. The tests inject a disposable boot script into a copy of the blank image. QEMU's raspi3b model lacks the onboard Bluetooth controller and watchdog. The harness disables those nodes only in its test device tree. The distributed boot files are unchanged.
 
-All 89 host tests passed, including overlay generation and loading, Imager discovery, rejection of a personalized base SD-Card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eleven Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
+All 111 host tests passed, including source archive verification, firmware matching, overlay generation and loading, Imager discovery, rejection of a personalized base SD-Card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eleven Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
 
 The [offline generator](BUILD.md#live-overlay-catalogue) in each source archive reproduced the bundled JSON byte for byte. After regenerating that file, a separate build of the exported Tuner reproduced both the core and desktop DLLs on ARM64 and x64. Rebuilding the APK from the integration archive with the same signing key also reproduced the distributed APK. The updated credits and GPL text were visible offline in the Android 15 emulator.
 

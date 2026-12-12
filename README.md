@@ -1,6 +1,6 @@
 # MS43 Pi
 
-An offline logger and Android companion for the Siemens MS43. A Raspberry Pi 3B+ connects to the ECU through a USB K+DCAN cable. The phone connects to the Pi over Bluetooth Classic. The Pi can record with the phone disconnected and needs no screen.
+An offline logger and Android companion for the Siemens MS43. The logger runs on a Raspberry Pi 3B+ and connects to the ECU through a USB K+DCAN cable. The phone connects to the Pi over Bluetooth Classic. The Pi can record with the phone disconnected and needs no screen.
 
 > [!WARNING]
 > **Experimental · Bench tested only · Use at your own risk**
@@ -50,6 +50,10 @@ We generate Tuner’s 124 base map entries from [raph559’s V10.4 live overlay 
 The Android viewer uses [noVNC](https://github.com/novnc/noVNC) and [pako](https://github.com/nodeca/pako). The installer generates QR codes with [Project Nayuki’s library](https://www.nayuki.io/page/qr-code-generator-library). Android scans them with [ZXing](https://github.com/zxing/zxing) and [JourneyApps’ Android integration](https://github.com/journeyapps/zxing-android-embedded). See the [complete credits, source links and licence notices](notices/THIRD_PARTY.md) and [changes to MS43 Tuner](notices/TUNER_CHANGES.md). The APK also includes offline notices under **Settings → Credits and licences**.
 
 Copyright © 2026 IvanFogel and MS43 Pi contributors. The original MS43 Pi code and documentation are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). Third-party work retains its own terms. This independent project has no affiliation with or endorsement from BMW, Siemens or the upstream projects.
+
+Raspberry Pi is a trademark of Raspberry Pi Ltd.
+
+Each image release includes a separate **MS43-Pi-OS-Sources** index and ZIPs for the exact operating system packages. Download the ZIPs only if you want the source code. The normal installer needs just the full kit. See [finding and checking the sources](docs/BUILD.md#os-source-archives) and the [firmware terms](notices/THIRD_PARTY.md#firmware-on-the-sd-card).
 
 [Contributing](CONTRIBUTING.md) · [Security and private reporting](SECURITY.md) · [Data and permissions](PRIVACY.md)
 

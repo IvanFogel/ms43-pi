@@ -33,6 +33,12 @@ class PortableKitTest(unittest.TestCase):
 
     def test_release_identity_and_exclusions(self):
         (self.kit / "sources/local.key").write_bytes(b"private")
+        for name in ("notices/firmware/LICENSE.qcom.txt", "notices/os-sources.tsv"):
+            target = self.kit / name
+            target.parent.mkdir(exist_ok=True, parents=True)
+            target.write_bytes(b"only the full kit contains the OS")
+            with self.inventory.open("a") as out:
+                out.write(f"{bundle.digest(target.read_bytes())}  {name}\n")
         archive = bundle.assemble(self.kit)
         original = archive.read_bytes()
         self.assertEqual(original, bundle.assemble(self.kit).read_bytes())

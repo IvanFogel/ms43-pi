@@ -15,13 +15,15 @@ import zipfile
 
 from assets import SHA as NOVNC_SHA
 from credits import ALL_NOTICES, ANDROID_NOTICES, KIT_GUIDES, PI_NOTICES, copy_notices as copy_project_notices
+import debian_sources as deb
+import firmware
 import overlay
 from tuner import DEFINITIONS, REV as TUNER_REV
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
 sys.path.insert(0, str(ROOT))
-from image import update_release
+from image import compat, update_release
 from seed import BootVolume, CAPACITY, PLACEHOLDER, WIFI_OFF
 
 BUILD = ROOT / ".build"
@@ -63,7 +65,16 @@ def check_blank(raw):
     return partitions
 
 
-def check_os(raw, partitions, notices):
+def compare_compat(original, installed):
+    def contents(root):
+        return {p.relative_to(root): ("link:" + os.readlink(p) if p.is_symlink() else sha(p))
+                for p in root.rglob("*") if p.is_symlink() or p.is_file()}
+
+    if contents(original) != contents(installed):
+        raise ValueError("Compatibility runtime does not match image/compat.lock")
+
+
+def check_os(raw, partitions, notices, *, offline=False):
     base = ["unsquashfs", "-o", str(partitions[1][0] * 512)]
     listing = output(*base, "-ls", raw).splitlines()
     required = ["opt/ms43-compat/usr/bin/qemu-x86_64", "opt/ms43-tuner/MS43Logger.AvaloniaApp",
@@ -84,6 +95,11 @@ def check_os(raw, partitions, notices):
             raise ValueError("Unexpected personal or vendor data in the OS")
     manifest = output(*base, "-cat", raw, "usr/share/ms43-packages.tsv")
     (notices / "os-packages.tsv").write_text(manifest + "\n")
+    records = deb.inventory(output(*base, "-cat", raw, "var/lib/dpkg/status"), manifest, deb.compat_controls())
+    source_lock = deb.read_lock(deb.LOCK.read_text())
+    if {r[-2:] for r in records} != source_lock.keys():
+        raise ValueError("Review OS changes and refresh the source pins with tools/source_lock.py")
+    (notices / "os-sources.tsv").write_text(deb.inventory_text(records))
     # Do not let a stale build pass as the current source revision.
     for folder, files in [("opt/ms43/ms43pi", list((ROOT / "pi/ms43pi").glob("*.py")) +
                            [ROOT / "pi/ms43pi/channels.json"]),
@@ -107,11 +123,23 @@ def check_os(raw, partitions, notices):
     with tempfile.TemporaryDirectory(dir=BUILD) as folder:
         tree = Path(folder) / "os"
         sp.run([*base, "-d", tree, "-no-progress", raw, "usr/share/doc/*/copyright",
-                "opt/ms43-compat/amd64/usr/share/doc/*/copyright", "usr/share/common-licenses/*"],
+                "opt/ms43-compat", "usr/share/common-licenses/*", *firmware.FOLDERS,
+                "etc/alternatives/regulatory*", "etc/alternatives/cyfmac*"],
                check=True, stdout=sp.DEVNULL)
+        expected = Path(folder) / "compat"
+        compat.export(expected)
+        # image/guest/install.sh supplies these two missing GCC notices.
+        for lib in ("libstdc++6", "libgcc-s1"):
+            path = expected / "amd64/usr/share/doc" / lib / "copyright"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tree / "usr/share/doc/gcc-14-base/copyright", path)
+        compare_compat(expected, tree / "opt/ms43-compat")
+        with raw.open("rb") as source:
+            firmware.export(tree, BootVolume(source), notices / "firmware", records, source_lock, offline)
         with tarfile.open(notices / "os-copyright.tar.gz", "w:gz") as archive:
             for path in sorted(tree.rglob("*")):
-                if path.is_file() and not path.is_symlink():
+                if (path.is_file() and not path.is_symlink()
+                        and (path.name == "copyright" or path.parent == tree / "usr/share/common-licenses")):
                     archive.add(path, path.relative_to(tree), recursive=False)
 
 

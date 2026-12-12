@@ -34,6 +34,8 @@ def components(kit):
                 or name in seen or not re.fullmatch("[0-9a-f]{64}", checksum)):
             raise ValueError("Invalid kit inventory")
         seen.add(name)
+        if name.startswith("notices/firmware/") or name == "notices/os-sources.tsv":
+            continue
         if name not in REQUIRED and not name.startswith(("notices/", "sources/")):
             continue
         source = kit / path

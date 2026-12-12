@@ -5,7 +5,7 @@ Use a clean Linux x86-64 checkout with a case-sensitive filesystem and plenty of
 ## Build tools
 
 - Python 3.12+ with cryptography, dbus-python and PyGObject for the appliance and tests. The distributed installer itself needs only Python 3.11+ with its standard library.
-- Bash, Git, curl, a recent GNU coreutils, bsdtar, xz, cpio, kmod, e2fsprogs, squashfs-tools with tar and Zstandard support, QEMU system AArch64 with the virt and raspi3b machines, mtools and the device tree compiler tools.
+- Bash, Git, curl, a recent GNU coreutils, bsdtar, xz, cpio, kmod, e2fsprogs, squashfs-tools with tar and Zstandard support, QEMU system AArch64 with the virt and raspi3b machines, mtools and the device tree compiler tools. Use gpgv when refreshing the OS source pins.
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) with the 10.0.16 runtime packs. This build used 10.0.405. NuGet lock files cover the Tuner projects. Use the same SDK for the closest match.
 - JDK 17, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME and put its build-tools/35.0.0 directory on PATH. The Gradle wrapper pins 8.11.1, the Android plugin is 8.9.2 and Kotlin is 2.1.10.
 - For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg, ImageMagick 7, OpenSSH and PowerShell 7. Check the unittest report for skipped integration tests.
@@ -64,7 +64,7 @@ python3 tools/ssh_test.py
 python3 tools/update_test.py
 ```
 
-1. The input list in `image/fetch.py` pins the [2026-12-11 Raspberry Pi OS Lite 64-bit image](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-11/), its expanded SHA-256, a temporary builder kernel and BusyBox. The two lock files in `image/` pin the Debian packages by URL and SHA-256. A changed input causes a hard failure. Keep the verified cache if mirrors retire a version.
+1. The input list in `image/fetch.py` pins the [2026-12-11 Raspberry Pi OS Lite 64-bit image](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-11/), its expanded SHA-256, a temporary builder kernel and BusyBox. `image/packages.lock` and `image/compat.lock` pin Debian binaries by URL and SHA-256. A changed input causes a hard failure. Keep the verified cache if mirrors retire a version.
 2. The packages stage expands the base OS in a private file, creates an empty data partition, installs the locked packages in an ARM guest with no NIC and rebuilds initramfs for the Pi kernel. The reusable intermediate is `.build/packages.img`. Changing the base, dependencies or packages stage requires rebuilding it.
 3. The install stage copies the intermediate, exports the private compatibility libraries and installs the service, Tuner, storage rules and Bluetooth configuration. It smoke-tests the service user, supports a single logging definition and checks the units. The guest exports the filesystem to a private virtual device. SquashFS stores the OS. The Pi mounts boot read-only and overlays the OS with RAM. Writable data lives on the third partition. For changes confined to the final layer, run `python3 image/build.py install`.
 4. The resulting `out/ms43pi.img` contains an empty 36 MiB boot reservation and a placeholder machine identity. Do not copy this image directly to an SD-Card. The installer supplies a unique machine ID, Bluetooth name and 128-bit secret. It can put the separately obtained official Flasher package into the reservation. First boot checks the hashes before extracting it into the data partition. The executable runs with a local QEMU user-mode interpreter and a private library prefix. The OS has no global foreign-architecture handler.
@@ -105,6 +105,8 @@ Radio recovery requires three recent HCI reset timeouts in 20 seconds, the onboa
 ```sh
 python3 tools/kit.py
 python3 tools/update_kit.py
+python3 tools/os_sources.py
+python3 tools/os_sources.py --verify
 (cd dist && sha256sum -c MS43-Pi-dev.zip.sha256)
 (cd dist/MS43-Pi-dev && sha256sum -c SHA256SUMS)
 dist/MS43-Pi-dev/install-ms43pi.sh --dry-run --size-mib min --no-flasher
@@ -115,3 +117,25 @@ Use a clean Git checkout for packaging. The script checks the image layout and b
 For an existing installation, `python3 tools/update_kit.py` creates `dist/MS43-Pi-Ethernet-<revision>.zip` and its SHA-256 from the extracted full kit. It checks the release inventory, keeps the signed Pi update, APK, update clients, instructions, notices and sources, and leaves out the SD-Card image. The compact bundle preserves the original application revision even if the current checkout contains later documentation. It can be assembled without the private signing key. Always check the hash of the full kit against a trusted copy before repackaging it.
 
 For isolated emulator and bench procedures see [verification](VERIFICATION.md).
+
+## OS source archives
+
+The optional `MS43-Pi-OS-Sources-…` downloads accompany the full image on the same release page. The installer uses only the full kit. To find one source package, open the tab-separated `.tsv` index in a spreadsheet. Search the **Package** column and check **Architecture** and **Version**. Download the ZIP named in **Archive**. Its **Descriptor** path points to the exact Debian source package. Each ZIP can be extracted independently.
+
+Verify the downloads against the accompanying `.sha256` file from a trusted source. With all parts and the index in one folder, run `sha256sum -c MS43-Pi-OS-Sources-*.sha256` there. Inside an extracted ZIP run `sha256sum -c SHA256SUMS`. On Debian with `dpkg-dev` installed, change to the descriptor's directory, then run `dpkg-source -x filename.dsc` using the selected filename. The adjacent files include all original tarballs and distribution patches named by the descriptor. See `debian/control` for dependencies and `debian/rules` for build instructions. A maintainer signature requires its own trusted public key.
+
+### Packaging a release
+
+Allow about 7 GiB of extra working space for this release. The kit builder reads the actual OS package database, checks it against the installed package list, recreates the compatibility runtime from the checked binaries and compares the files and links with the image. It also checks the firmware against the 11 packages in `image/firmware.lock` and copies the original [firmware notices](../notices/THIRD_PARTY.md#firmware-on-the-sd-card). The firmware check downloads about 460 MB the first time, including the distribution archives that supply additional licence texts.
+
+`python3 tools/os_sources.py` uses the full ZIP, its checksum and the exact `image/os-sources.lock` inside the kit's project source. Each pin names a source package, version, URL, byte length and SHA-256 for the `.dsc`. The descriptor authenticates its remaining files by length and SHA-256. The builder keeps all versions of a source together and checks every ZIP against the [GitHub release asset limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). Its output directory in `dist/` contains the source ZIPs, the package index and checksums. Attach all these files to the same release as the kit.
+
+- Use `--kit /path/to/MS43-Pi-dev.zip` to select an archived kit. Keep its matching `.zip.sha256` file alongside it.
+- Use `--offline` to build using only `.build/os-sources/pool/`. For a retired version, restore the pinned file from an earlier release or trusted archive under its original filename. The tool always checks the digest.
+- Use `--verify` to check a downloaded release with no cache, signing key or network. Put the source assets in a folder named after the index without its `.tsv` extension, next to the full ZIP. This check reads all members, checks the package-to-source mapping and rejects missing, additional or altered files. A second build targeting an existing folder verifies it in place. Move the old folder aside before replacing a kit at the same revision.
+
+### Changing the OS or firmware
+
+For a new base or changed dependencies, build the image and run `python3 tools/source_lock.py` before committing the new pins. It uses gpgv with hash-pinned public keyrings from the image to verify the Debian stable, updates, security and Raspberry Pi release metadata. It checks each compressed source index against the signed SHA-256 and selects exact source versions, including epochs and binary-only rebuilds. `--offline` replays the archived signed indexes in `.build/os-sources/indices/` for historical builds. It permits expired metadata only for that replay. Review the diff before packaging. A missing version never falls back to a newer one.
+
+When firmware changes, check its new distribution terms and notice files. Review each package version in the signed `main/binary-arm64/Packages` indexes, then update `image/firmware.lock` with its exact SHA-256, size and upstream URL. Check the selected alternatives, manufacturer licence texts, boot partition and file inventory in the resulting kit. Keep the original signed repository metadata and source pool with the release backups.

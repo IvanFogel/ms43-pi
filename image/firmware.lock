@@ -1,0 +1,14 @@
+# Package, version, SHA-256, bytes and URL. Audited against signed arm64 Packages indexes.
+# 5b9a010e6730e4019e90fcb81c92ad59f061955890d691b7d111637d3f8d3dab https://deb.debian.org/debian/dists/trixie/main/binary-arm64/Packages.xz
+# 9887124667f5046d5945ff02caa2f1d50e247acc93633cfb2a7da9d6fddbf6f6 https://archive.raspberrypi.com/debian/dists/trixie/main/binary-arm64/Packages.gz
+alsa-topology-conf	1.2.5.1-3	10795db61688404bb3aaee34fd0dc3827dd90703851ed3fb2106ef42ed3abdf8	15276	https://deb.debian.org/debian/pool/main/a/alsa-topology-conf/alsa-topology-conf_1.2.5.1-3_all.deb
+bluez-firmware	1.2-13+rpt3	205e6a7a384128df1495c417c5db3ca92cd09f3a34b38acc6503267a65c3d23c	294888	https://archive.raspberrypi.com/debian/pool/main/b/bluez-firmware/bluez-firmware_1.2-13+rpt3_all.deb
+firmware-atheros	1:20260519-1~bpo13+1+rpt4	b684777d23581c535b3f4095aba78aa3a9abc08984defd60d112a22c857abcea	37956488	https://archive.raspberrypi.com/debian/pool/main/f/firmware-nonfree/firmware-atheros_20260519-1~bpo13+1+rpt4_all.deb
+firmware-brcm80211	1:20260519-1~bpo13+1+rpt4	45fd359a0783d476eaeb863ffeed6ba4cc701d77a8aea9afeaab7517cc6f42f0	5990116	https://archive.raspberrypi.com/debian/pool/main/f/firmware-nonfree/firmware-brcm80211_20260519-1~bpo13+1+rpt4_all.deb
+firmware-libertas	1:20260519-1~bpo13+1+rpt4	7a08babc8ee196c46fadf42e18d92eb59514af10ab303b2829e2f69966e92ba1	3637496	https://archive.raspberrypi.com/debian/pool/main/f/firmware-nonfree/firmware-libertas_20260519-1~bpo13+1+rpt4_all.deb
+firmware-mediatek	1:20260519-1~bpo13+1+rpt4	1ea5e05b7e2fd9c71af06f5266c9a6f259026717dd3d5d43b161fd619573367f	25923384	https://archive.raspberrypi.com/debian/pool/main/f/firmware-nonfree/firmware-mediatek_20260519-1~bpo13+1+rpt4_all.deb
+firmware-realtek	1:20260519-1~bpo13+1+rpt4	5ec2ec2bee558572197345647ed363174a0d8d1a6e1e2588ed4ee80c8fcbcda0	3540184	https://archive.raspberrypi.com/debian/pool/main/f/firmware-nonfree/firmware-realtek_20260519-1~bpo13+1+rpt4_all.deb
+raspi-firmware	1:1.20260915-1	56b6f8792fb27bcc22f101a5a0d27af637e0d13e85dfc0fde5ff140abc929b0f	13032414	https://archive.raspberrypi.com/debian/pool/main/r/raspi-firmware/raspi-firmware_1.20260915-1_all.deb
+rpi-eeprom	28.41-1	333a2a0d81731f21ba770e912ee5d02592728d3e3787af7fa03f805426ef4afb	18974610	https://archive.raspberrypi.com/debian/pool/main/r/rpi-eeprom/rpi-eeprom_28.41-1_all.deb
+rpi-keyboard-fw-update	1.0.1	1e0e403e9d9898bce9c8be025df9e363538284e375dfc100532c13a58c22ea84	285852	https://archive.raspberrypi.com/debian/pool/main/r/rpi-keyboard-fw-update/rpi-keyboard-fw-update_1.0.1_all.deb
+wireless-regdb	2026.09.03-1~deb13u1	a38e446ad81bc015c15d99e17af6c76ad1bafe507d2f28b869cbbbba86f94d55	12548	https://deb.debian.org/debian/pool/main/w/wireless-regdb/wireless-regdb_2026.09.03-1~deb13u1_all.deb
