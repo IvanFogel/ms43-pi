@@ -1,0 +1,11 @@
+[Unit]
+Description=MS43 Pi wired SSH session
+Requires=ms43-login.service
+After=ms43-login.service
+
+[Service]
+ExecStart=/usr/sbin/sshd -i -e -f /etc/ms43/sshd_config
+StandardInput=socket
+StandardOutput=inherit
+StandardError=journal
+KillMode=process

@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import hmac
 import json
@@ -13,9 +14,34 @@ from unittest.mock import patch
 
 from cryptography.exceptions import InvalidTag
 from ms43pi.engine import Engine
-from ms43pi.server import Server, sync_clock
+from ms43pi.server import Server, sync_clock, wired_login
 from ms43pi.storage import Library
 from ms43pi.wire import CONTROL, VIDEO, CREDIT, MAGIC, Link, exact, proof
+
+
+class WiredStatusTest(unittest.TestCase):
+    def test_prefers_dhcp_address_and_discloses_only_public_fingerprint(self):
+        blob = b"\0\0\0\x0bssh-ed25519\0\0\0 " + bytes(32)
+        key = "ssh-ed25519 " + base64.b64encode(blob).decode()
+        addresses = [{"addr_info": [{"family": "inet", "local": ip}
+                                    for ip in ("169.254.1.12", "192.0.2.3")]}]
+        with patch.object(Path, "read_text", side_effect=[key, "1\n"]), \
+                patch("ms43pi.server.sp.check_output", return_value=json.dumps(addresses).encode()):
+            result = wired_login()
+        digest = base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
+        self.assertEqual(result, {"address": "192.0.2.3", "fingerprint": "SHA256:" + digest})
+
+    def test_missing_ethernet_does_not_interrupt_bluetooth(self):
+        with patch.object(Path, "read_text", side_effect=FileNotFoundError):
+            self.assertEqual(wired_login(), {})
+        with patch.object(Path, "read_text", return_value="ssh-ed25519 invalid"):
+            self.assertEqual(wired_login(), {})
+        blob = b"\0\0\0\x0bssh-ed25519\0\0\0 " + bytes(32)
+        key = "ssh-ed25519 " + base64.b64encode(blob).decode()
+        with patch.object(Path, "read_text", side_effect=[key, "0"]), \
+                patch("ms43pi.server.sp.check_output") as run:
+            self.assertEqual(wired_login()["address"], "")
+            run.assert_not_called()
 
 
 class ConnectionTest(unittest.TestCase):

@@ -44,6 +44,7 @@ internal data class Pi(
     val logError: String? = null, val uptime: Long = 0, val selected: String = "",
     val adapters: List<Adapter> = emptyList(), val licence: Licence = Licence(),
     val history: List<Sample> = emptyList(), val sampleTime: Long? = null,
+    val wiredAddress: String = "", val sshFingerprint: String = "",
     val sequence: Long = -1L
 ) {
     fun age(now: Long): Long? = sampleTime?.let { (now - it).coerceAtLeast(0) }
@@ -184,6 +185,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
         val samples = info.getJSONObject("samples")
         val disk = info.getJSONObject("storage")
         val lic = info.getJSONObject("licence")
+        val ssh = info.optJSONObject("ssh")
         val values = samples.getJSONObject("values")
         val now = SystemClock.elapsedRealtime()
         val seq = samples.getLong("sequence")
@@ -203,6 +205,8 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
                 free = disk.getLong("free"), total = disk.getLong("total"),
                 warning = disk.getBoolean("warning"), uptime = info.getLong("uptime"),
                 selected = info.getString("selected"),
+                wiredAddress = ssh?.optString("address").orEmpty(),
+                sshFingerprint = ssh?.optString("fingerprint").orEmpty(),
                 adapters = info.getJSONArray("adapters").objects().map { Adapter(it.getString("key"), it.getString("label")) },
                 licence = Licence(lic.getString("state"), lic.optional("hardware"), lic.getBoolean("staged"),
                     lic.getBoolean("available"), lic.getString("hint"), lic.getBoolean("checking")))

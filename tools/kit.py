@@ -61,13 +61,16 @@ def check_os(raw, partitions, notices):
     listing = output(*base, "-ls", raw).splitlines()
     required = ["opt/ms43-compat/usr/bin/qemu-x86_64", "opt/ms43-tuner/MS43Logger.AvaloniaApp",
                 "etc/systemd/system/multi-user.target.wants/ms43.service",
-                "etc/systemd/system/multi-user.target.wants/ms43-provision.service"]
+                "etc/systemd/system/multi-user.target.wants/ms43-provision.service",
+                "etc/systemd/system/multi-user.target.wants/ms43-login.service",
+                "usr/sbin/sshd"]
     if any("squashfs-root/" + path not in listing for path in required):
         raise ValueError("Missing system components")
     for path in listing:
         if (path.startswith(("squashfs-root/home/", "squashfs-root/opt/ms4x-flasher/",
                              "squashfs-root/var/lib/ms43/", "squashfs-root/var/lib/bluetooth/",
-                             "squashfs-root/etc/NetworkManager/system-connections/"))
+                             "squashfs-root/etc/NetworkManager/system-connections/",
+                             "squashfs-root/etc/ssh/ssh_host_"))
                 or path.lower().endswith((".lic", ".xdf", ".p12", ".jks", "/tailscaled", "/ms4x-flasher.deb"))):
             raise ValueError("Unexpected personal or vendor data in the OS")
     manifest = output(*base, "-cat", raw, "usr/share/ms43-packages.tsv")
@@ -76,7 +79,12 @@ def check_os(raw, partitions, notices):
     for folder, files in [("opt/ms43/ms43pi", list((ROOT / "pi/ms43pi").glob("*.py")) +
                            [ROOT / "pi/ms43pi/channels.json"]),
                           ("usr/local/lib/ms43", [ROOT / "installer/seed.py", ROOT / "image/system/provision.py",
-                                                  ROOT / "image/system/grow-data"]),
+                                                  ROOT / "image/system/grow-data", ROOT / "image/system/login-state"]),
+                          ("etc/systemd/system", list((ROOT / "image/system").glob("ms43-*.service")) +
+                                                 [ROOT / "image/system/ms43-ssh.socket"]),
+                          ("etc/ms43", [ROOT / "image/system/sshd_config"]),
+                          ("etc/udev/rules.d", [ROOT / "image/system/82-ms43-ethernet.rules"]),
+                          ("etc/systemd/network", [ROOT / "image/system/10-ms43.network"]),
                           ("opt/ms43-tuner", [BUILD / "publish/MS43Logger.AvaloniaApp.dll",
                                               BUILD / "publish/MS43Logger.Core.dll"])]:
         for path in files:

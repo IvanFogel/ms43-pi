@@ -1,0 +1,71 @@
+#!/usr/bin/python3 -I
+"""Persist one login and one per-card host identity across the read-only root overlay."""
+import os
+from pathlib import Path
+import pwd
+import subprocess
+import sys
+import tempfile
+
+BASE = Path("/var/lib/ms43")
+STATE = BASE / "ssh"
+SAVED = STATE / "password"
+KEY = STATE / "ssh_host_ed25519_key"
+USER = "ms43pi"
+
+
+def save():
+    line, = (s for s in Path("/etc/shadow").read_text().splitlines() if s.startswith(USER + ":"))
+    value = line.split(":")[1]
+    if not value:
+        raise ValueError("Refusing to persist an empty login")
+    if SAVED.exists() and SAVED.read_text() == value:
+        return
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as out:
+        out.write(value)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(out.name, SAVED)
+    fd = os.open(STATE, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def restore():
+    home = BASE / "admin"
+    if not home.exists():
+        account = pwd.getpwnam(USER)
+        home.mkdir(mode=0o700)
+        os.chown(home, account.pw_uid, account.pw_gid)
+    if SAVED.exists():
+        value = SAVED.read_text()
+        if not value or any(c in value for c in ":\n\r\0"):
+            raise ValueError("Invalid saved login")
+        subprocess.run(["/usr/sbin/chpasswd", "--encrypted"], input=f"{USER}:{value}\n".encode(), check=True)
+    else:
+        save()
+    if not KEY.exists():
+        subprocess.run(["/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", KEY], check=True)
+    Path("/run/sshd").mkdir(mode=0o755, exist_ok=True)
+    subprocess.run(["/usr/sbin/sshd", "-t", "-f", "/etc/ms43/sshd_config"], check=True)
+    public = subprocess.check_output(["/usr/bin/ssh-keygen", "-y", "-f", KEY])
+    target = Path("/run/ms43-ssh.pub")
+    target.write_bytes(public)
+    target.chmod(0o644)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    if os.geteuid() or not BASE.is_mount():
+        raise RuntimeError("The card data volume is required")
+    STATE.mkdir(mode=0o700, exist_ok=True)
+    if STATE.is_symlink() or STATE.stat().st_uid or STATE.stat().st_mode & 0o077:
+        raise RuntimeError("Invalid login state directory")
+    if sys.argv[1:] == ["restore"]:
+        restore()
+    elif sys.argv[1:] == ["save"]:
+        save()
+    else:
+        sys.exit(2)

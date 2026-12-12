@@ -1,6 +1,10 @@
 """Authenticated commands. No arbitrary commands, paths, USB or network forwarding."""
+import base64
+import hashlib
+import ipaddress
 import json
 import logging
+from pathlib import Path
 import socket
 import subprocess as sp
 import threading
@@ -26,12 +30,41 @@ def sync_clock(epoch, flashing):
     return abs(time.time() - epoch - (time.monotonic() - start)) <= 3
 
 
+def wired_login():
+    """Report a public key via authenticated Bluetooth. No network connection is made."""
+    try:
+        key = Path("/run/ms43-ssh.pub").read_text().split()
+        if key[0] != "ssh-ed25519":
+            return {}
+        raw = base64.b64decode(key[1], validate=True)
+        if len(raw) != 51 or not raw.startswith(b"\0\0\0\x0bssh-ed25519\0\0\0 "):
+            return {}
+    except (OSError, ValueError, IndexError):
+        return {}
+    fingerprint = base64.b64encode(hashlib.sha256(raw).digest()).decode().rstrip("=")
+    result = {"fingerprint": "SHA256:" + fingerprint, "address": ""}
+    try:
+        if Path("/sys/class/net/eth0/carrier").read_text().strip() != "1":
+            return result
+        data = sp.check_output(["ip", "-j", "-4", "addr", "show", "dev", "eth0"],
+                               stderr=sp.DEVNULL, timeout=1)
+        ips = [ipaddress.IPv4Address(entry["local"]) for dev in json.loads(data)
+               for entry in dev["addr_info"] if entry["family"] == "inet"]
+        if ips:
+            result["address"] = str(min(ips, key=lambda a: a.is_link_local))
+    except (OSError, sp.SubprocessError, KeyError, TypeError, ValueError):
+        pass
+    return result
+
+
 class Session:
     def __init__(self, engine, link):
         self.engine = engine
         self.link = link
         self.transfer = Transfer(engine.lib)
         self.viewer = None
+        self.login = {}
+        self.next_login_check = 0
 
     def detach(self):
         if self.viewer:
@@ -43,7 +76,10 @@ class Session:
         op = cmd["op"]
         e, t = self.engine, self.transfer
         if op == "status":
-            return dict(**e.status(), storage=storage(e.lib.base), uptime=int(time.monotonic()))
+            if time.monotonic() >= self.next_login_check:
+                self.login = wired_login()
+                self.next_login_check = time.monotonic() + 10
+            return dict(**e.status(), storage=storage(e.lib.base), uptime=int(time.monotonic()), ssh=self.login)
         if op == "clock":
             e.recorder.synced = sync_clock(cmd["epoch"], e.owner == "flashing")
             return dict(synced=e.recorder.synced)

@@ -1,0 +1,2 @@
+# Keep the offline appliance independent of Ethernet. Activate only for wired hardware.
+ACTION=="add", SUBSYSTEM=="net", KERNEL=="eth0", TAG+="systemd", ENV{SYSTEMD_WANTS}+="systemd-networkd.service ms43-ssh.socket"

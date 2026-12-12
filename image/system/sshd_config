@@ -1,0 +1,16 @@
+AddressFamily inet
+HostKey /var/lib/ms43/ssh/ssh_host_ed25519_key
+AllowUsers ms43pi
+PermitRootLogin no
+PermitEmptyPasswords no
+PasswordAuthentication yes
+PubkeyAuthentication yes
+KbdInteractiveAuthentication no
+UsePAM yes
+UseDNS no
+DisableForwarding yes
+PermitTunnel no
+MaxAuthTries 3
+LoginGraceTime 40
+PrintMotd no
+Subsystem sftp internal-sftp

@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -155,6 +156,19 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                         color = if (pi.warning) Warn else Mint, trackColor = Line)
                     Detail("${sizeLabel(pi.total)} data partition · Recording pauses at 64 MiB free. Drives are never deleted automatically.")
                 } else Detail("Storage details are available when connected.")
+            }
+        }
+        if (pi.connected && pi.sshFingerprint.isNotEmpty()) item {
+            Block {
+                Label("Wired SSH")
+                if (pi.wiredAddress.isBlank()) {
+                    Detail("Connect Ethernet to see the Pi’s address. Bluetooth works without it.")
+                } else {
+                    SelectionContainer { Detail("ssh ms43pi@${pi.wiredAddress}", Bright) }
+                    Detail("Check this host fingerprint before signing in.")
+                    SelectionContainer { Detail(pi.sshFingerprint) }
+                    Detail("Run passwd to change the initial password. The new password survives restarts.")
+                }
             }
         }
         item {

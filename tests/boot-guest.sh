@@ -23,6 +23,13 @@ findmnt -no OPTIONS /boot/firmware | grep -qw ro
 findmnt -no OPTIONS /var/lib/ms43 | grep -qw rw
 systemctl is-active ms43-provision.service
 systemctl is-active ms43.service
+systemctl is-active ms43-login.service
+test -s /run/ms43-ssh.pub
+test "$(stat -c %a /var/lib/ms43/ssh)" = 700
+test "$(stat -c %a /var/lib/ms43/ssh/password)" = 600
+test "$(stat -c %U /var/lib/ms43/admin)" = ms43pi
+test ! -e /sys/class/net/eth0
+! systemctl is-active --quiet ms43-ssh.socket
 test -s /run/ms43-card/pairing.json
 test -e /var/lib/ms43/.expanded
 if grep -qw 'ms43.fixture=flasher' /proc/cmdline; then
@@ -54,10 +61,12 @@ test ! -e /etc/disposable-flag
 touch /etc/disposable-flag
 if test -f /var/lib/ms43/first-pass; then
     cmp /etc/machine-id /var/lib/ms43/first-pass
+    cmp /run/ms43-ssh.pub /var/lib/ms43/first-ssh.pub
     test -f /var/lib/bluetooth/test-pairing
     echo MS43_REBOOT_OK
 else
     cp /etc/machine-id /var/lib/ms43/first-pass
+    cp /run/ms43-ssh.pub /var/lib/ms43/first-ssh.pub
     touch /var/lib/bluetooth/test-pairing
     echo MS43_FIRST_BOOT_OK
 fi

@@ -59,6 +59,16 @@ The installer calculates the lower and upper limits from the actual image and de
 
 **Why camera access?** Only **Scan pairing QR** needs it. The scanner decodes the code locally. Declining camera access leaves manual pairing available. The app has no Android internet permission. It uses the system document picker for files and opens the activation site in the phone's external browser. Normal Wi-Fi and mobile data settings can stay as they are.
 
+## Wired SSH
+
+The Pi can run without a network cable. To use SSH, connect the onboard Ethernet port to a trusted local network. The Pi requests a DHCP address under `ms43pi`. Wi-Fi stays disabled. The installer does not need network access when using a local Flasher package.
+
+1. In the connected Android app, open **Settings → Wired SSH**. Select the displayed SSH command or look up the Pi in your router’s DHCP leases.
+2. From the same local network, run `ssh ms43pi@<address>`. Check the Ed25519 host fingerprint against Settings before accepting it. Use the initial password supplied with your build.
+3. Run `passwd` to change the shared initial password before leaving the device connected. This is a maintenance account with password-authenticated sudo. Keep it off untrusted networks and never forward port 22 to the internet.
+
+The password change, SSH host key and maintenance home directory persist on the card. The OS overlay resets on reboot. Reimaging creates a fresh SSH identity and resets the login. Root SSH and SSH forwarding are disabled. The Android app communicates over Bluetooth and has no SSH credentials.
+
 ## Use the six tabs
 
 | Tab | What to do |

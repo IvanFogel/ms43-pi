@@ -1,0 +1,14 @@
+[Unit]
+Description=Wired SSH for MS43 Pi
+DefaultDependencies=no
+Requires=ms43-login.service
+After=ms43-login.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Socket]
+ListenStream=0.0.0.0:22
+BindToDevice=eth0
+Accept=yes
+MaxConnections=6
+MaxConnectionsPerSource=4

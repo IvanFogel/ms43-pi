@@ -8,7 +8,7 @@ Use a clean Linux x86-64 checkout with a case-sensitive filesystem and plenty of
 - Bash, Git, curl, a recent GNU coreutils, bsdtar, xz, cpio, kmod, e2fsprogs, squashfs-tools with tar and Zstandard support, QEMU system AArch64 with the virt and raspi3b machines, mtools and the device tree compiler tools.
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) with the 10.0.16 runtime packs. This build used 10.0.405. NuGet lock files cover the Tuner projects. Use the same SDK for the closest match.
 - JDK 17, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME and put its build-tools/35.0.0 directory on PATH. The Gradle wrapper pins 8.11.1, the Android plugin is 8.9.2 and Kotlin is 2.1.10.
-- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg, ImageMagick 7 and PowerShell 7. Check the unittest report for skipped integration tests.
+- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg, ImageMagick 7, OpenSSH and PowerShell 7. Check the unittest report for skipped integration tests.
 
 The build fetches pinned upstream software. The appliance itself works offline. Run commands at the root of the checkout. The paths in these instructions are relative to that directory.
 
@@ -33,6 +33,8 @@ Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript
 
 ## Card image
 
+The install stage prompts for the initial `ms43pi` password. Choose a password for your own build and give it to the intended operator privately. The builder uses OpenSSL to make a salted SHA-512 crypt hash and sends it only to the isolated guest. For unattended builds set `MS43_SSH_HASH_FILE` to an owner-only file containing one such hash generated with `openssl passwd -6`. Keep that file outside the source tree. No host SSH keys are baked into the image.
+
 ```sh
 python3 image/fetch.py
 python3 image/build.py all
@@ -41,12 +43,14 @@ pwsh -NoLogo -NoProfile -NonInteractive -File tests/test_windows.ps1
 python3 tools/boot_test.py --size-mib min
 python3 tools/boot_test.py --size-mib auto --flasher-deb /absolute/path/to/ms4x-flasher_1.6.1_amd64.deb
 python3 tools/boot_test.py --size-mib 1792
+python3 tools/ssh_test.py
 ```
 
 1. The input list in `image/fetch.py` pins the [2026-12-11 Raspberry Pi OS Lite 64-bit image](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-11/), its expanded SHA-256, a temporary builder kernel and BusyBox. The two lock files in `image/` pin the Debian packages by URL and SHA-256. A changed input causes a hard failure. Keep the verified cache if mirrors retire a version.
 2. The packages stage expands the base OS in a private file, creates an empty data partition, installs the locked packages in an ARM guest with no NIC and rebuilds initramfs for the Pi kernel. The reusable intermediate is `.build/packages.img`. Changing the base, dependencies or packages stage requires rebuilding it.
 3. The install stage copies the intermediate, exports the private compatibility libraries and installs the service, Tuner, storage rules and Bluetooth configuration. It smoke-tests the service user, supports a single logging definition and checks the units. The guest exports the filesystem to a private virtual device. SquashFS stores the OS. The Pi mounts boot read-only and overlays the OS with RAM. Writable data lives on the third partition. For changes confined to the final layer, run `python3 image/build.py install`.
 4. The resulting `out/ms43pi.img` contains an empty 36 MiB boot reservation and a placeholder machine identity. Do not copy this image directly to a card. The installer supplies a unique machine ID, Bluetooth name and 128-bit secret. It can put the separately obtained official Flasher package into the reservation. First boot checks the hashes before extracting it into the data partition. The executable runs with a local QEMU user-mode interpreter and a private library prefix. The OS has no global foreign-architecture handler.
+5. On first boot the Pi creates a per-card Ed25519 host key and an independent `ms43pi` home. The [systemd socket](https://manpages.debian.org/trixie/systemd/systemd.socket.5.en.html) binds only to `eth0` and starts [OpenSSH in inetd mode](https://manpages.debian.org/trixie/openssh-server/sshd.8.en.html) per connection. The Ethernet profile ignores DHCP gateways, DNS and NTP. The logger keeps its separate service account and network restrictions.
 
 The recipe fixes inputs and layout. Filesystem identifiers, build timestamps, signatures and compression can differ across builds. The checksums describe a particular output. Rebuild and retest after changes. Each prepared card deliberately has its own hash. For an APK rebuild from the source archive, put the bundled noVNC tarball at `.build/novnc.tgz` and use the same toolchain and signing identity. Use a clean build to avoid incremental DEX differences.
 

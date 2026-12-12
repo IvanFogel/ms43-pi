@@ -1,0 +1,16 @@
+[Unit]
+Description=Restore local MS43 maintenance login and SSH host identity
+RequiresMountsFor=/var/lib/ms43
+After=ms43-provision.service
+Before=ms43-ssh.socket
+ConditionPathIsMountPoint=/var/lib/ms43
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/ms43/login-state restore
+ExecStop=/usr/local/lib/ms43/login-state save
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -18,6 +18,8 @@ done
 if dpkg-query -W rpi-connect-lite >/dev/null 2>&1; then dpkg --purge rpi-connect-lite; fi
 if id pi >/dev/null 2>&1; then userdel -r pi; fi
 useradd -r -U -M -d /var/lib/ms43/home -G dialout,bluetooth -s /usr/sbin/nologin ms43
+useradd -U -M -d /var/lib/ms43/admin -G sudo,systemd-journal -s /bin/bash ms43pi
+chpasswd --encrypted </mnt/ssh-login
 passwd -l root
 rm -f /etc/sudoers.d/010_pi-nopasswd /etc/ssh/ssh_host_* /var/lib/systemd/random-seed
 rm -f /etc/NetworkManager/system-connections/* /etc/netplan/* /etc/wpa_supplicant/*.conf
@@ -26,8 +28,8 @@ touch /etc/cloud/cloud-init.disabled
 printf 'ms43pi\n' >/etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 ms43pi\n::1 localhost\n' >/etc/hosts
 for unit in ssh.service ssh.socket sshswitch.service userconfig.service NetworkManager.service \
-    NetworkManager-wait-online.service wpa_supplicant.service systemd-networkd.service \
-    systemd-networkd.socket avahi-daemon.socket avahi-daemon.service systemd-timesyncd.service \
+    NetworkManager-wait-online.service wpa_supplicant.service regenerate_ssh_host_keys.service \
+    systemd-networkd-wait-online.service avahi-daemon.socket avahi-daemon.service systemd-timesyncd.service \
     apt-daily.timer apt-daily-upgrade.timer rpi-eeprom-update.service rpi-resize.service \
     cloud-init.service cloud-init-local.service cloud-config.service cloud-final.service \
     getty@tty1.service serial-getty@ttyAMA0.service; do
@@ -63,12 +65,20 @@ install -d /etc/xdg/xdg-desktop-portal
 printf '[preferred]\ndefault=gtk\n' >/etc/xdg/xdg-desktop-portal/portals.conf
 install -m 0644 system/policy.rules /etc/polkit-1/rules.d/48-ms43.rules
 install -m 0644 system/*.service /etc/systemd/system/
+install -m 0644 system/ms43-ssh.socket /etc/systemd/system/
+install -m 0644 system/sshd_config /etc/ms43/
+install -m 0755 system/login-state /usr/local/lib/ms43/
+install -D -m 0644 system/10-ms43.network /etc/systemd/network/10-ms43.network
+install -D -m 0644 system/82-ms43-ethernet.rules /etc/udev/rules.d/82-ms43-ethernet.rules
+# Save only a successfully changed password, before passwd returns to the user.
+echo 'password required pam_exec.so seteuid /usr/local/lib/ms43/login-state save' >>/etc/pam.d/passwd
 install -m 0644 system/bluetooth.conf /etc/systemd/system/bluetooth.service.d/ms43.conf
-systemctl enable bluetooth.service ms43-provision.service ms43.service
+systemctl unmask systemd-networkd.service systemd-networkd.socket
+systemctl enable bluetooth.service ms43-provision.service ms43.service ms43-login.service
 systemctl set-default multi-user.target
 rm -f /boot/firmware/{user-data,network-config,meta-data,firstrun.sh,ssh,ssh.txt,userconf,userconf.txt}
 printf '\n[all]\ndtoverlay=disable-wifi\n' >>/boot/firmware/config.txt
-printf 'console=tty1 root=PARTUUID=0b2f08c5-02 rootfstype=squashfs rootwait ms43.grow=1 overlayroot=tmpfs:recurse=0 systemd.machine_id=00000000000000000000000000000000 ipv6.disable=1 quiet\n' >/boot/firmware/cmdline.txt
+printf 'console=tty1 root=PARTUUID=0b2f08c5-02 rootfstype=squashfs rootwait ms43.grow=1 overlayroot=tmpfs:recurse=0 systemd.machine_id=00000000000000000000000000000000 net.ifnames=0 ipv6.disable=1 quiet\n' >/boot/firmware/cmdline.txt
 dd if=/dev/zero of=/boot/firmware/MS43.DAT bs=1M count=36 status=none
 : >/etc/machine-id
 rm -f /var/lib/dbus/machine-id
@@ -79,7 +89,7 @@ runuser -u ms43 -- /opt/ms43-tuner/MS43Logger.AvaloniaApp --catalogue >/tmp/cata
 runuser -u ms43 -- /opt/ms43-compat/usr/bin/qemu-x86_64 -version
 test -r /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service
 python3 -c 'import json;c=json.load(open("/tmp/catalogue"));assert c["variants"]==["ms43x"] and len(c["channels"])==96'
-systemd-analyze verify ms43.service ms43-provision.service bluetooth.service
+systemd-analyze verify ms43.service ms43-provision.service bluetooth.service ms43-login.service ms43-ssh.socket ms43-ssh@.service
 dpkg-query -W -f='${binary:Package}\t${Version}\n' >/usr/share/ms43-packages.tsv
 rm -f /var/log/{wtmp,btmp,lastlog,dpkg.log,alternatives.log} /var/log/apt/*.log /var/log/apt/*.xz
 sync

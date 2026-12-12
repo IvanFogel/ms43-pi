@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Build a Pi 3B+ card in ordinary files, without root, loop devices or a mounted host filesystem."""
 import argparse
+import getpass
 import gzip
 import lzma
+import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import struct
@@ -145,7 +148,24 @@ def payload(work, stage):
                 raise ValueError(f"Unexpected digest for {deb.name}")
             shutil.copyfile(deb, root / "debs" / deb.name)
     else:
-        shutil.copytree(HERE / "system", root / "system")
+        # Supply the initial credential to chpasswd only in the isolated build.
+        # Nothing in the source kit contains the password or its hash.
+        hash_path = os.environ.get("MS43_SSH_HASH_FILE")
+        if hash_path:
+            encoded = Path(hash_path).read_text().strip()
+        else:
+            if not os.isatty(0):
+                raise ValueError("Provide MS43_SSH_HASH_FILE or build from an interactive terminal")
+            password = getpass.getpass("Initial ms43pi SSH password for this build: ")
+            if not password or password != getpass.getpass("Repeat password: "):
+                raise ValueError("Missing or mismatched SSH password")
+            encoded = run("openssl", "passwd", "-6", "-stdin", input=(password + "\n").encode(),
+                          stdout=sp.PIPE).stdout.decode().strip()
+        if not re.fullmatch(r"\$6\$[./a-zA-Z0-9]{1,16}\$[./a-zA-Z0-9]{86}", encoded):
+            raise ValueError("Expected a single SHA-512 crypt password hash")
+        (root / "ssh-login").write_text("ms43pi:" + encoded + "\n")
+        (root / "ssh-login").chmod(0o600)
+        shutil.copytree(HERE / "system", root / "system", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(ROOT / "pi/ms43pi", root / "ms43pi", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(CACHE / "publish", root / "publish")
         compat.export(root / "compat")
