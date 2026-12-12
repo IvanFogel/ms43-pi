@@ -15,7 +15,7 @@ function Get-CimInstance {
     @(
         [pscustomobject]@{ Index = 1; MediaType = 'Fixed'; Capabilities = @(3, 4); PNPDeviceID = 'internal' }
         [pscustomobject]@{ Index = 2; MediaType = ''; Capabilities = @(3, 7); PNPDeviceID = 'testreader' }
-        [pscustomobject]@{ Index = 3; MediaType = 'Removable Media'; Capabilities = @(); PNPDeviceID = 'card' }
+        [pscustomobject]@{ Index = 3; MediaType = 'Removable Media'; Capabilities = @(); PNPDeviceID = 'SD-Card' }
     )
 }
 

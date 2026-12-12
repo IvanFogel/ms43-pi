@@ -12,8 +12,8 @@ android {
         applicationId = "net.ms43pi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.0-dev.6"
+        versionCode = 7
+        versionName = "1.0.0-dev.7"
         vectorDrawables.useSupportLibrary = true
     }
     buildFeatures { compose = true }
@@ -30,7 +30,8 @@ val offlineAssets by tasks.registering(Exec::class) {
     workingDir = rootDir.parentFile
     commandLine("python3", "tools/assets.py")
     outputs.dir(layout.buildDirectory.dir("offlineAssets"))
-    inputs.files("../../tools/assets.py", "../../pi/ms43pi/channels.json")
+    inputs.files("../../tools/assets.py", "../../tools/credits.py", "../../pi/ms43pi/channels.json",
+        "../../LICENSE", "../../notices/Apache-2.0.txt", "../../notices/ZXing-NOTICE.txt")
 }
 tasks.named("preBuild").configure { dependsOn(offlineAssets) }
 

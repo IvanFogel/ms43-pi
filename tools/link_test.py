@@ -125,7 +125,7 @@ def main():
                              wifi=virtual_wifi() if args.wifi else None)
         with (work / "card.img").open("rb") as f:
             seed, _ = unpack(io.BytesIO(BootVolume(f).read(b"MS43    DAT")))
-        print("Disposable card", directory, flush=True)
+        print("Disposable SD-Card", directory, flush=True)
         print("Android Bluetooth name", seed["name"], flush=True)
         if args.show_code:
             if not os.isatty(1):

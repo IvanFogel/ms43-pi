@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement for MS43 Pi.
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and what gets in the way. Leave out personal identifiers, credentials and ECU files.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?
+      description: Mention the relevant screen, installer step or Pi service and how to test the result safely.
+    validations:
+      required: true

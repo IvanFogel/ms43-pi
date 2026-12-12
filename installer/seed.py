@@ -1,4 +1,4 @@
-"""Private per-card seed stored on read-only boot FAT, consumed by the Pi at boot."""
+"""Private per-installation seed stored on read-only boot FAT, consumed by the Pi at boot."""
 import hashlib
 import json
 from pathlib import Path
@@ -62,7 +62,7 @@ def unpack(source):
     if (metadata.get("version") != 1 or type(length) is not int or not 0 <= length <= CAPACITY-HEADER
             or not re.fullmatch("MS43Pi-[A-F0-9]{8}", metadata["name"])
             or not all(re.fullmatch("[0-9a-f]{32}", metadata[key]) for key in ["code", "machine"])):
-        raise ValueError("Invalid card identity")
+        raise ValueError("Invalid SD-Card identity")
     package = source.read(length)
     if len(package) != length or (length and hashlib.sha256(package).hexdigest() != FLASHER_SHA):
         raise ValueError("Bad Flasher package")
@@ -162,7 +162,7 @@ class BootVolume:
         self.patch(b"MS43    DAT", blob)
         self.patch(b"CMDLINE TXT", cmd)
         if self.read(b"MS43    DAT") != blob or self.read(b"CMDLINE TXT") != cmd:
-            raise ValueError("Card customization failed verification")
+            raise ValueError("SD-Card customization failed verification")
 
 
 def set_capacity(stream, size_mib):

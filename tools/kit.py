@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble the private bench kit from an unpersonalized card and signed APK."""
+"""Assemble the development kit from an unpersonalized SD-Card and signed APK."""
 import hashlib
 import json
 import lzma
@@ -14,6 +14,7 @@ import tempfile
 import zipfile
 
 from assets import SHA as NOVNC_SHA
+from credits import ALL_NOTICES, ANDROID_NOTICES, KIT_GUIDES, PI_NOTICES, copy_notices as copy_project_notices
 from tuner import REV as TUNER_REV
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +58,7 @@ def check_blank(raw):
                 or b"systemd.set_credential" in cmdline
                 or any(key in fat.files for key in (b"CHECK   SH ", b"FIXTURE PY ", b"SSH        ",
                                                     b"ENROLL  PY ", b"LOADER  PY "))):
-            raise ValueError("Refusing to ship a provisioned card or test fixture")
+            raise ValueError("Refusing to ship a provisioned SD-Card or test fixture")
     return partitions
 
 
@@ -94,7 +95,9 @@ def check_os(raw, partitions, notices):
                           ("etc/udev/rules.d", list((ROOT / "image/system").glob("82-ms43-*.rules"))),
                           ("etc/systemd/network", list((ROOT / "image/system").glob("*.network"))),
                           ("opt/ms43-tuner", [BUILD / "publish/MS43Logger.AvaloniaApp.dll",
-                                              BUILD / "publish/MS43Logger.Core.dll"])]:
+                                              BUILD / "publish/MS43Logger.Core.dll",
+                                              BUILD / "tuner-source/LICENSE", BUILD / "tuner-source/NOTICE.md"]),
+                          ("opt/ms43-tuner/notices", [ROOT / "notices" / name for name in PI_NOTICES])]:
         for path in files:
             data = sp.check_output([*base, "-cat", raw, f"{folder}/{path.name}"])
             if hashlib.sha256(data).hexdigest() != sha(path):
@@ -128,7 +131,7 @@ def check_empty_data(raw, partition):
             entries = {line.split("/")[5] for line in check.stdout.splitlines()
                        if line.startswith("/") and not line.startswith("/0/")}
             if entries != ({".", ".."} if name else {".", "..", *expected}):
-                raise ValueError("Unexpected data on the base card")
+                raise ValueError("Unexpected data on the base SD-Card")
 
 
 def image_manifest(raw, xz):
@@ -161,7 +164,7 @@ def pack_sources(root, commit):
         raise ValueError("Unexpected upstream Tuner version")
     allowed = set(output("git", "-C", BUILD / "tuner", "ls-tree", "-r", "--name-only",
                          TUNER_REV, "src", "LICENSE", "NOTICE.md", "definitions").splitlines())
-    allowed.update({"src/Directory.Build.props", "src/MS43Logger.AvaloniaApp/PiBridge.cs",
+    allowed.update({"TUNER_CHANGES.md", "src/Directory.Build.props", "src/MS43Logger.AvaloniaApp/PiBridge.cs",
                     "src/MS43Logger.AvaloniaApp/packages.lock.json", "src/MS43Logger.Core/packages.lock.json"})
     with tarfile.open(sources / "ms43-tuner-pi.tar.gz", "w:gz") as archive:
         for path in sorted(tree.rglob("*")):
@@ -174,6 +177,8 @@ def pack_sources(root, commit):
             archive.add(path, Path("ms43-tuner-pi") / key, recursive=False)
     if sha(tree / "src/MS43Logger.AvaloniaApp/PiBridge.cs") != sha(ROOT / "logger/PiBridge.cs"):
         raise ValueError("Rebuild Tuner to include the current bridge")
+    if sha(tree / "TUNER_CHANGES.md") != sha(ROOT / "notices/TUNER_CHANGES.md"):
+        raise ValueError("Rebuild Tuner to include the current modification notice")
     if sha(BUILD / "novnc.tgz") != NOVNC_SHA:
         raise ValueError("Unexpected noVNC archive")
     shutil.copyfile(BUILD / "novnc.tgz", sources / "novnc-1.7.0.tgz")
@@ -181,6 +186,7 @@ def pack_sources(root, commit):
 
 def copy_notices(root):
     notices = root / "notices"
+    copy_project_notices(notices, ALL_NOTICES)
     component = notices / "ms43-tuner"
     component.mkdir()
     for name in ("NOTICE.md", "LICENSE"):
@@ -216,10 +222,9 @@ def copy_notices(root):
 
 def assemble(root, commit):
     root.mkdir()
-    for name in ["README.md", "Install-MS43Pi.ps1", "install-ms43pi.sh", "installer/install.py",
+    for name in [*KIT_GUIDES, "Install-MS43Pi.ps1", "install-ms43pi.sh", "installer/install.py",
                  "Update-MS43Pi.ps1", "update-ms43pi.sh", "installer/update.py",
-                 "installer/drives.ps1", "installer/qrcodegen.py", "installer/seed.py",
-                 "docs/BUILD.md", "docs/VERIFICATION.md", "notices/THIRD_PARTY.md", "notices/Apache-2.0.txt"]:
+                 "installer/drives.ps1", "installer/qrcodegen.py", "installer/seed.py"]:
         path = root / name
         path.parent.mkdir(exist_ok=True)
         data = (ROOT / name).read_bytes()
@@ -236,6 +241,11 @@ def assemble(root, commit):
     with zipfile.ZipFile(apk) as app:
         if app.read("assets/channels.json") != (ROOT / "pi/ms43pi/channels.json").read_bytes():
             raise ValueError("Mismatched channel catalogue in APK")
+        if app.read("assets/notices/GPL-3.0-only.txt") != (ROOT / "LICENSE").read_bytes():
+            raise ValueError("Mismatched licence in APK")
+        for name in ANDROID_NOTICES:
+            if app.read("assets/notices/" + name) != (ROOT / "notices" / name).read_bytes():
+                raise ValueError(f"Mismatched APK notice: {name}")
     shutil.copyfile(apk, root / apk.name)
     pack_sources(root, commit)
     notices = copy_notices(root)
@@ -244,7 +254,7 @@ def assemble(root, commit):
     key = update_release.signer(create=False)
     with raw.open("rb") as image:
         if BootVolume(image).read(b"MS43UP  PY ") != update_release.loader(key):
-            raise ValueError("Loader or update signing key differs from the built card")
+            raise ValueError("Loader or update signing key differs from the built SD-Card")
     package = root / update_release.NAME
     package.write_bytes(update_release.release(key, commit))
     check_empty_data(raw, partitions[2])

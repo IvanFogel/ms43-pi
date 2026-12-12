@@ -59,7 +59,7 @@ def ssh_status():
         return {}
     fingerprint = base64.b64encode(hashlib.sha256(raw).digest()).decode().rstrip("=")
     result = {"fingerprint": "SHA256:" + fingerprint, "address": interface_address("eth0")}
-    # Older cards and cards without a Wi-Fi profile keep the original response.
+    # Older SD-Cards and SD-Cards without a Wi-Fi profile keep the original response.
     # The logger can stat the root-only configuration but cannot open it.
     if Path("/run/ms43-card/wifi.conf").is_file():
         result["wifiAddress"] = interface_address("wlan0")

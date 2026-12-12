@@ -47,7 +47,7 @@ class InstallerTest(unittest.TestCase):
         self.assertFalse((installer / "__pycache__").exists())
 
     def test_linux_excludes_internal_busy_readonly_unidentified_and_virtual(self):
-        safe = dict(path="/dev/sdz", model="Card", type="disk", ro=False, rm=True, size=2000000000,
+        safe = dict(path="/dev/sdz", model="SD-Card", type="disk", ro=False, rm=True, size=2000000000,
                     tran="usb", mountpoints=[None], **{"maj:min": "8:48", "disk-seq": 17})
         no = [dict(safe, **edit) for edit in [
             {"path": "/dev/nvme0n1"}, {"path": "/dev/mapper/test"}, {"tran": "sata"}, {"ro": True},
@@ -65,7 +65,7 @@ class InstallerTest(unittest.TestCase):
             self.assertEqual(install.drives(2_000_000_001), [])
 
     def test_windows_excludes_os_and_fixed_media(self):
-        safe = dict(number=7, name="Card", size=2_000_000_000, removable=True, bus="USB", fingerprint="slot42",
+        safe = dict(number=7, name="SD-Card", size=2_000_000_000, removable=True, bus="USB", fingerprint="slot42",
                     system=False, boot=False, readonly=False, offline=False)
         no = [dict(safe, **{k: True}) for k in ("system", "boot", "readonly", "offline")]
         no += [dict(safe, **edits) for edits in [dict(bus="NVMe"), dict(number=-1), dict(number=True),
@@ -97,7 +97,7 @@ class InstallerTest(unittest.TestCase):
                     self.assertIn("--all", run.call_args.args[0])
 
     def test_windows_reports_only_removable_media_and_preserves_choice(self):
-        card = dict(number=7, name="Card", size=2_000_000_000, removable=True, bus="USB", fingerprint="slot42",
+        card = dict(number=7, name="SD-Card", size=2_000_000_000, removable=True, bus="USB", fingerprint="slot42",
                     system=False, boot=False, readonly=False, offline=False)
         disks = [dict(card, number=0, system=True, readonly=True), dict(card, number=1, removable=False, size=0),
                  dict(card, number=2, size=1_000_000_000), card]
@@ -129,7 +129,7 @@ class InstallerTest(unittest.TestCase):
             package.assert_not_called()
         message = output.getvalue().lower()
         self.assertIn("write-protected", message)
-        self.assertIn("1,604 mib", message)
+        self.assertIn("smallest sd-card image: 1,682 mb (1,604 mib)", message)
         self.assertNotIn("unmount", message)
         self.assertNotIn("/dev/sdz", message)
 

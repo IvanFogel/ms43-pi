@@ -58,7 +58,7 @@ def unpack(blob, public, abi):
         meta = json.loads(package.read("release.json"))
         if (not isinstance(meta, dict) or meta.get("runtime") != abi
                 or not re.fullmatch("[0-9a-f]{40}", str(meta.get("version", "")))):
-            raise ValueError("Update needs a different runtime or card image")
+            raise ValueError("Update needs a different runtime or SD-Card image")
         files = {path: package.read(path) for path in sorted(names - {"release.json"})}
         if len(json.loads(files["opt/ms43/ms43pi/channels.json"])) != 96:
             raise ValueError("Wrong channel catalogue")

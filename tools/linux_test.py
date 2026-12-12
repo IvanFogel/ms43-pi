@@ -40,7 +40,7 @@ ethernets:
 
 
 def verify(work, expected_package, wifi=None):
-    """Independently reconstruct the write using the random card identity, then compare every byte."""
+    """Independently reconstruct the write using the random SD-Card identity, then compare every byte."""
     target = work / "removable.raw"
     expected = work / "expected.img"
     sp.run(["cp", "--reflink=auto", ROOT / "out/ms43pi.img", expected], check=True)
@@ -108,7 +108,7 @@ def exercise(work, base, imager, package):
                         any(tag in line for tag in ("MS43_", "error", "Error", "failure", "failed")))[-1000:])
         raise RuntimeError("The Linux guest did not complete verification")
     if wifi and "MS43_WIFI_PROMPTS_OK" not in log:
-        raise ValueError("Missing hidden Wi-Fi prompts")
+        raise ValueError("Missing hidden Wi-Fi password prompt")
     verify(work, package, wifi)
 
 

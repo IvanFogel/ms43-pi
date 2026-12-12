@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Boot a fresh, disposable regular-file SD twice. Never passes a host device to QEMU."""
+"""Boot a disposable SD-Card image twice. Never pass a host device to QEMU."""
 import argparse
 import gzip
 from pathlib import Path

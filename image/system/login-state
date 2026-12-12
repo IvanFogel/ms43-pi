@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Persist one login and one per-card host identity across the read-only root overlay."""
+"""Persist one login and one per-installation host identity across the read-only root overlay."""
 import os
 from pathlib import Path
 import pwd
@@ -59,7 +59,7 @@ def restore():
 if __name__ == "__main__":
     os.umask(0o077)
     if os.geteuid() or not BASE.is_mount():
-        raise RuntimeError("The card data volume is required")
+        raise RuntimeError("The SD-Card data volume is required")
     STATE.mkdir(mode=0o700, exist_ok=True)
     if STATE.is_symlink() or STATE.stat().st_uid or STATE.stat().st_mode & 0o077:
         raise RuntimeError("Invalid login state directory")

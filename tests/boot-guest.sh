@@ -1,5 +1,5 @@
 #!/bin/bash
-# Injected only into a disposable emulated SD card.
+# Injected only into a disposable emulated SD-Card.
 set -eu
 grep -qw 'ms43.test=disposable' /proc/cmdline
 exec >/dev/ttyAMA1 2>&1

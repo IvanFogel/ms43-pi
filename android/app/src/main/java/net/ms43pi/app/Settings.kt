@@ -36,6 +36,7 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
     val progress by garage.progress.collectAsStateWithLifecycle()
     val desktop = pi.owner in listOf("tuning", "flashing")
     var shutdown by remember { mutableStateOf(false) }
+    var credits by rememberSaveable { mutableStateOf(false) }
     var forget by remember { mutableStateOf(false) }
     var adapter by remember { mutableStateOf<Adapter?>(null) }
     var selected by remember { mutableStateOf("") }
@@ -106,7 +107,7 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                         runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                             .onFailure { garage.notice.value = "Open Bluetooth in your phone settings." }
                     }
-                    Detail("The Pi has no screen. Use the name and code from the computer that prepared the SD card. Pair in Android within three minutes of Pi startup.")
+                    Detail("The Pi has no screen. Use the name and code from the computer that prepared the SD-Card. Pair in Android within three minutes of Pi startup.")
                     if (!target.needsBond) Secondary("Open Bluetooth settings") { openBluetoothSettings() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { Label("Paired devices") }
@@ -229,7 +230,9 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                 Secondary("Shut down Pi", pi.connected && !desktop && progress.isEmpty()) { shutdown = true }
             }
         }
+        item { Secondary("Credits and licences") { credits = true } }
     }
+    if (credits) Credits { credits = false }
     if (shutdown) Confirm("Shut down the Pi?", "The Pi will finish the log and power down. You’ll need to cycle its power to reconnect.",
         "Shut down", { shutdown = false }) {
         shutdown = false

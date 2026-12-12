@@ -6,6 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
+# MS4X Dev Team ADX, via raph559/MS43_TUNER. See notices/THIRD_PARTY.md.
 ADX = 'Siemens_MS43_MS43X001_Logging.adx'
 SHA = 'c48198e5146ca101fd66d07051337f2feac63177ce1ff6ea12ecc2b6be9cd0f4'
 

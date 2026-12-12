@@ -8,11 +8,15 @@ import stat
 import tempfile
 import zipfile
 
+if __package__:
+    from .credits import ALL_NOTICES, KIT_GUIDES
+else:
+    from credits import ALL_NOTICES, KIT_GUIDES
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {"MS43-Pi.ms43", "MS43-Pi.apk", "installer/update.py", "update-ms43pi.sh",
-            "Update-MS43Pi.ps1", "docs/BUILD.md", "docs/VERIFICATION.md", "README.md", "image.json",
-            "sources/ms43-pi.tar.gz", "sources/ms43-tuner-pi.tar.gz", "notices/THIRD_PARTY.md"}
+            "Update-MS43Pi.ps1", "image.json", *KIT_GUIDES, *("notices/" + name for name in ALL_NOTICES),
+            "sources/ms43-pi.tar.gz", "sources/ms43-tuner-pi.tar.gz", "sources/novnc-1.7.0.tgz"}
 
 
 def digest(data):
@@ -50,19 +54,21 @@ def components(kit):
     files["image.json"] = (json.dumps({k: meta[k] for k in (
         "sourceRevision", "tunerRevision", "apkSha256", "updateSha256")}, indent=2) + "\n").encode()
     original = files["README.md"].decode()
-    update = original[original.index("## Wired SSH"):original.index("## Pi supply and radio")]
-    if "## Update the Pi over Ethernet" not in update:
+    if "## Update the Pi over Ethernet or Wi-Fi" not in original or "### Default SSH login" not in original:
         raise ValueError("Missing Ethernet update instructions")
     guide = f"""# MS43 Pi Ethernet update · {revision[:10]}
 
-This bundle is for a Pi with a compatible loader and the same update signing key. It contains the signed Pi software, Linux and Windows update scripts, Android APK, sources and notices. No SD reader is needed. Use the full kit to prepare a blank card.
+**[Update instructions](#update-the-pi-over-ethernet-or-wi-fi)** · [Default SSH login](#default-ssh-login) · [Credits and licence](#credits-and-licence)
+
+This bundle is for a Pi with a compatible loader and the same update signing key. It contains the signed Pi software, Linux and Windows update scripts, Android APK, sources and notices. No SD-Card reader is needed. Use the full kit to prepare a blank SD-Card.
 
 Extract the whole ZIP. Run the updater from this folder. If `--status` already displays {revision[:10]} as active with no pending update or trial, the Pi is up to date. You can install the accompanying APK over an earlier development APK signed by the same builder. Camera access is optional and used only to scan the pairing QR.
 
 Finish recordings, desktop sessions and file transfers before restarting. Keep the supply connected. If the voltage alarm is active, wait for the supply to recover before updating. This package never programs the ECU.
 
 """
-    files["README.md"] = (guide + update).encode()
+    # Keep the whole guide so all relative links from the bundled documentation resolve.
+    files["README.md"] = (guide + original.removeprefix("# MS43 Pi\n\n")).encode()
     files["SHA256SUMS"] = "".join(f"{digest(blob)}  {name}\n" for name, blob in sorted(files.items())).encode()
     return revision, files
 

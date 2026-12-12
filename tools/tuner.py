@@ -7,12 +7,14 @@ import subprocess as sp
 import tarfile
 
 from channels import ROOT, ADX, catalogue
+from credits import PI_NOTICES, copy_notices
 
 REV = "6152f7c83fd85b20de7371f29c10a096292617c9"
 URL = "https://github.com/raph559/MS43_TUNER.git"
 BUILD = ROOT / ".build"
 TREE = BUILD / "tuner"
 SRC = BUILD / "tuner-source"
+CHANGE_NOTICE = "// Modified by MS43 Pi contributors on 2026-12-12. See TUNER_CHANGES.md. GPL-3.0-only."
 
 
 def run(*args, **kwargs):
@@ -68,6 +70,11 @@ def export():
         if (args is ["--catalogue"]) return PiBridge.Describe();
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }""")
+    for path in (core / "BundledDefinitions.cs", core / "Ds2Session.cs", vm,
+                 app / "MainWindow.axaml.cs", app / "Program.cs"):
+        source = path.read_text(encoding="utf-8-sig")
+        path.write_text(CHANGE_NOTICE + "\n" + source, encoding="utf-8")
+    shutil.copyfile(ROOT / "notices/TUNER_CHANGES.md", SRC / "TUNER_CHANGES.md")
     shutil.copyfile(ROOT / "logger/PiBridge.cs", app / "PiBridge.cs")
     shutil.copyfile(ROOT / "logger/Directory.Build.props", SRC / "src/Directory.Build.props")
     for folder in (app, core):
@@ -88,8 +95,9 @@ def main():
         run("dotnet", "publish", app, "-c", "Release", "--self-contained", "true", "-r", rid,
             "--no-restore", "-o", target, "-p:DebugType=None", "-p:ContinuousIntegrationBuild=true",
             "-p:PathMap=" + str(SRC) + "=/src")
-        for file in ("LICENSE", "NOTICE.md"):
+        for file in ("LICENSE", "NOTICE.md", "TUNER_CHANGES.md"):
             shutil.copyfile(SRC / file, target / file)
+        copy_notices(target / "notices", PI_NOTICES)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
-// MS43 Pi changes for MS43 Tuner v0.2.0, GPL-3.0-only.
+// MS43 Pi contributors, 2026-12-12. Integration for raph559/MS43_TUNER v0.2.0.
+// SPDX-License-Identifier: GPL-3.0-only
 // The logger and desktop use the same decoder and emit the same sample stream.
 using System;
 using System.IO;

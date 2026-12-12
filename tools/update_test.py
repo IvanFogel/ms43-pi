@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the actual Ethernet updater with a disposable virtual SD and pinned SSH server."""
+"""Exercise the actual Ethernet updater with a disposable virtual SD-Card and pinned SSH server."""
 import argparse
 import getpass
 import hashlib

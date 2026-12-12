@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+from credits import ANDROID_NOTICES, copy_notices
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "android/app/build/offlineAssets"
@@ -21,6 +22,8 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+    copy_notices(OUT / "notices", ANDROID_NOTICES)
+    shutil.copyfile(ROOT / "LICENSE", OUT / "notices/GPL-3.0-only.txt")
     shutil.copyfile(ROOT / "pi/ms43pi/channels.json", OUT / "channels.json")
     with tarfile.open(archive, "r:gz") as tgz:
         for member in tgz:

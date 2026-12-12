@@ -36,9 +36,10 @@ if fixture.exists():
     ssid, password = fixture.read_bytes().splitlines()
     pid, fd = pty.fork()
     if not pid:
+        os.environ["TZ"] = "Europe/Stockholm"
         os.execv(args[0], args)
-    prompts = [(b"Drive number", b"1"), (b"Wi-Fi SSID", ssid), (b"country code", b"SE"),
-               (b"Wi-Fi password (hidden): ", password), (b"Repeat Wi-Fi password (hidden): ", password),
+    prompts = [(b"Drive number", b"1"), (b"Wi-Fi SSID", ssid),
+               (b"Wi-Fi password (hidden): ", password),
                (b"to proceed: ", ("ERASE " + disk.path).encode())]
     transcript = bytearray()
     last = 0
@@ -64,7 +65,8 @@ if fixture.exists():
     else:
         raise TimeoutError("Interactive installer timed out")
     os.close(fd)
-    if os.waitpid(pid, 0)[1] or prompts or password in transcript or b"Wi-Fi enabled" not in transcript:
+    if (os.waitpid(pid, 0)[1] or prompts or password in transcript or b"Wi-Fi enabled" not in transcript
+            or b"Wi-Fi country: SE" not in transcript or transcript.count(b"Wi-Fi password (hidden): ") != 1):
         raise ValueError("Interactive Wi-Fi installation failed")
     print("MS43_WIFI_PROMPTS_OK")
 else:

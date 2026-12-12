@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a Pi 3B+ card in ordinary files, without root, loop devices or a mounted host filesystem."""
+"""Build a Pi 3B+ SD-Card in ordinary files, without root, loop devices or a mounted host filesystem."""
 import argparse
 import getpass
 import gzip
@@ -150,7 +150,7 @@ def payload(work, stage):
             shutil.copyfile(deb, root / "debs" / deb.name)
     else:
         # Supply the initial credential to chpasswd only in the isolated build.
-        # Nothing in the source kit contains the password or its hash.
+        # A builder-supplied password hash stays out of the source archive.
         hash_path = os.environ.get("MS43_SSH_HASH_FILE")
         if hash_path:
             encoded = Path(hash_path).read_text().strip()

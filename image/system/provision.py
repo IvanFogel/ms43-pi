@@ -15,7 +15,7 @@ BASE = Path("/var/lib/ms43")
 
 
 def provision_wifi(metadata, dest=Path("/run/ms43-card/wifi.conf")):
-    """Keep the per-card PSK out of the logger, pairing record and persistent OS."""
+    """Keep the per-installation PSK out of the logger, pairing record and persistent OS."""
     dest.unlink(missing_ok=True)
     if "wifi" not in metadata:
         return
@@ -36,11 +36,11 @@ def provision_wifi(metadata, dest=Path("/run/ms43-card/wifi.conf")):
 def main():
     os.umask(0o077)
     if not os.path.ismount(BASE) or not os.path.ismount("/boot/firmware"):
-        raise RuntimeError("Missing card volumes")
+        raise RuntimeError("Missing SD-Card volumes")
     with open("/boot/firmware/MS43.DAT", "rb") as source:
         metadata, package = unpack(source)
     if Path("/etc/machine-id").read_text().strip() != metadata["machine"]:
-        raise RuntimeError("Card identity mismatch")
+        raise RuntimeError("SD-Card identity mismatch")
     user = pwd.getpwnam("ms43")
     BASE.chmod(0o755)
     for folder in ("settings", "logs", "incoming", "home", "home/Files", "home/Reads", "home/Activation",

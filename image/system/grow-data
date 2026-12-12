@@ -1,5 +1,5 @@
 #!/bin/bash
-# Only grow the third, labelled partition on this card, in place.
+# Only grow the third, labelled partition on this SD-Card, in place.
 set -euo pipefail
 mountpoint -q /var/lib/ms43
 partition=$(readlink -f "$(findmnt -no SOURCE --target /var/lib/ms43)")

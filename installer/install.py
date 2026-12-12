@@ -46,9 +46,9 @@ class Drive:
 
 def writable_media(size, readonly, notes):
     if not size:
-        notes.add("A reader reports zero bytes. Check the card or try a compatible reader.")
+        notes.add("A reader reports zero bytes. Check the SD-Card or try a compatible reader.")
     elif readonly is True:
-        notes.add("A card is write-protected. Keep it locked during backup. For installation, unlock and reinsert it.")
+        notes.add("An SD-Card is write-protected. Keep it locked during backup. For installation, unlock and reinsert it.")
     elif readonly is False:
         return True
     return False
@@ -70,13 +70,13 @@ def linux_candidates(data, notes=None):
             if not writable_media(disk.get("size"), disk.get("ro"), notes):
                 continue
             if not idle(disk):
-                notes.add("A card is mounted or in use. Close any open files and unmount its partitions.")
+                notes.add("An SD-Card is mounted or in use. Close any open files and unmount its partitions.")
                 continue
             if not (disk.get("disk-seq") or disk.get("serial") or disk.get("wwn")):
                 notes.add("A reader provides no stable device identity. Try another reader.")
                 continue
             ident = [disk.get(field) for field in ("maj:min", "disk-seq", "serial", "wwn", "ptuuid")]
-            yield Drive(path, disk.get("model") or "Removable SD", int(disk["size"]), json.dumps(ident))
+            yield Drive(path, disk.get("model") or "Removable SD-Card", int(disk["size"]), json.dumps(ident))
 
 
 def windows_candidates(data, notes=None):
@@ -88,7 +88,7 @@ def windows_candidates(data, notes=None):
                 and writable_media(disk.get("size"), disk.get("readonly"), notes)
                 and disk["fingerprint"].strip("| ")):
             path = "\\\\.\\PhysicalDrive" + str(disk["number"])
-            yield Drive(path, disk["name"] or "Removable SD", int(disk["size"]), disk["fingerprint"])
+            yield Drive(path, disk["name"] or "Removable SD-Card", int(disk["size"]), disk["fingerprint"])
 
 
 def drives(size, notes=None):
@@ -99,7 +99,7 @@ def drives(size, notes=None):
         parse = windows_candidates
     elif sys.platform.startswith("linux"):
         columns = "NAME,PATH,TYPE,RM,RO,SIZE,TRAN,SERIAL,MODEL,WWN,MAJ:MIN,MOUNTPOINTS,PTUUID"
-        # Empty card slots are hidden unless lsblk receives --all.
+        # Empty SD-Card slots are hidden unless lsblk receives --all.
         command = ["lsblk", "--all", "--json", "--bytes", "--output", columns + ",DISK-SEQ"]
         result = sp.run(command, capture_output=True)
         if result.returncode:
@@ -116,7 +116,7 @@ def drives(size, notes=None):
         if drive.size >= size:
             options.append(drive)
         else:
-            notes.add("A card is too small for this image. Use a larger card.")
+            notes.add("An SD-Card is too small for this image. Use a larger SD-Card.")
     return options
 
 
@@ -223,7 +223,7 @@ def choose_size(value, minimum, maximum, ask=input):
     low = (minimum + (1 << 20) - 1) >> 20
     high = min(maximum >> 20, 0xffffffff >> 11)
     if low > high:
-        raise ValueError("Card is too small")
+        raise ValueError("SD-Card is too small")
     if value is None:
         print(f"Smallest image: {low} MiB. This drive holds {high} MiB.")
         value = ask("Size in MiB, min for the smallest layout, or Enter to expand at first boot: ").strip()
@@ -236,8 +236,43 @@ def choose_size(value, minimum, maximum, ask=input):
     return int(value)
 
 
+def zone_country(zone, table=Path("/usr/share/zoneinfo/zone.tab")):
+    """Use tzdata's single-country table, not a language or numeric UTC offset."""
+    try:
+        rows = table.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return None
+    matches = {fields[0] for line in rows if not line.startswith("#")
+               if len(fields := line.split("\t")) >= 3 and fields[2] == zone}
+    return matches.pop() if len(matches) == 1 and matches <= COUNTRIES else None
+
+
+def local_wifi_country():
+    """Best local hint for the Pi's radio. No online lookup or location request."""
+    if sys.platform == "win32":
+        name = ctypes.create_unicode_buffer(16)
+        try:
+            if ctypes.windll.kernel32.GetUserDefaultGeoName(name, len(name)):
+                code = name.value.upper()
+                return code if code in COUNTRIES else None
+        except (AttributeError, OSError):
+            pass
+        return None
+
+    zone = os.environ.get("TZ", "").removeprefix(":")
+    if not zone:
+        try:
+            zone = str(Path("/etc/localtime").resolve().relative_to("/usr/share/zoneinfo"))
+        except (ValueError, OSError, RuntimeError):
+            try:
+                zone = Path("/etc/timezone").read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeError):
+                return None
+    return zone_country(zone.removeprefix("/usr/share/zoneinfo/"))
+
+
 def wifi_profile(ssid, password, country):
-    """Derive a WPA2 key locally. Never put the original passphrase on the card."""
+    """Derive a WPA2 key locally. Never put the original passphrase on the SD-Card."""
     try:
         name, secret = ssid.encode("utf-8"), password.encode("utf-8")
     except UnicodeError:
@@ -246,7 +281,7 @@ def wifi_profile(ssid, password, country):
         raise ValueError("Wi-Fi SSID must contain 1 to 32 UTF-8 bytes without control characters")
     country = country.strip().upper()
     if country not in COUNTRIES:
-        raise ValueError("Enter the two-letter country code where the Pi will be used")
+        raise ValueError("Invalid --wifi-country. Use a two-letter code such as SE.")
     if re.fullmatch(r"[a-fA-F0-9]{64}", password):
         psk = password.lower()
     elif 8 <= len(secret) <= 63 and not any(byte < 32 or byte == 127 for byte in secret):
@@ -256,18 +291,20 @@ def wifi_profile(ssid, password, country):
     return {"ssid": name.hex(), "psk": psk, "country": country}
 
 
-def choose_wifi(ask=input, ask_secret=getpass.getpass):
+def choose_wifi(ask=input, ask_secret=getpass.getpass, *, country=None):
     print("\nOptional Wi-Fi for SSH uses WPA2-Personal. Ethernet remains available.")
     ssid = ask("Wi-Fi SSID, or Enter to skip: ")
     if not ssid:
         return None
-    country = ask("Two-letter country code for the Pi’s location (for example SE): ")
+    country = local_wifi_country() if country is None else country.strip().upper()
+    if country not in COUNTRIES:
+        raise ValueError("Cannot determine the Wi-Fi country. Run again with --wifi-country followed by "
+                         "the two-letter code for the Pi's location, or omit Wi-Fi. No media were written.")
+    print(f"Wi-Fi country: {country}. If incorrect, cancel and rerun with --wifi-country and the correct code.")
     with warnings.catch_warnings():
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
             password = ask_secret("Wi-Fi password (hidden): ")
-            if password != ask_secret("Repeat Wi-Fi password (hidden): "):
-                raise ValueError("Wi-Fi passwords did not match. No media were written.")
         except getpass.GetPassWarning:
             raise ValueError("A terminal that can hide your Wi-Fi password is required") from None
     return wifi_profile(ssid, password, country)
@@ -277,28 +314,36 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--imager", type=Path, help="Imager CLI or desktop executable")
     parser.add_argument("--size-mib", metavar="auto|min|MiB",
-                        help="Set the total card image size, including data. Auto grows to the card at boot.")
+                        help="Set the total SD-Card image size, including data. Auto grows to the SD-Card at boot.")
     parser.add_argument("--dry-run", action="store_true", help="Verify and personalize a disposable copy only")
     parser.add_argument("--list", action="store_true", help="List eligible removable drives only")
     network = parser.add_mutually_exclusive_group()
     network.add_argument("--wifi", action="store_true", help="Prompt for optional Wi-Fi, including on a dry run")
     network.add_argument("--no-wifi", action="store_true", help="Skip Wi-Fi setup and leave the radio disabled")
+    parser.add_argument("--wifi-country", metavar="CC", type=str.upper,
+                        help="Override the detected Wi-Fi country for the Pi, for example SE")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--flasher-deb", type=Path, help="Publisher's 1.6.1 AMD64 deb, for offline preparation")
     group.add_argument("--no-flasher", action="store_true", help="Prepare without the optional official package")
     args = parser.parse_args()
+    if args.wifi_country is not None:
+        if args.no_wifi:
+            parser.error("--wifi-country cannot be combined with --no-wifi")
+        if args.wifi_country not in COUNTRIES:
+            parser.error("--wifi-country requires a two-letter country code such as SE")
     if sys.version_info < (3, 11):
         raise ValueError("Python 3.11 or later is required")
     manifest = json.loads((ROOT / "image.json").read_text(encoding="utf-8"))
     notes = set()
     options = drives(manifest["size"], notes)
     minimum_mib = (manifest["size"] + (1 << 20) - 1) >> 20
-    print(f"This build requires at least {minimum_mib:,} MiB.")
+    minimum_mb = (manifest["size"] + 999_999) // 1_000_000
+    print(f"Smallest SD-Card image: {minimum_mb:,} MB ({minimum_mib:,} MiB).")
     print("Eligible removable drives")
     for number, item in enumerate(options, 1):
         print(f"  {number}. {item}")
     if not options:
-        print("  None." if notes else "  None. Check the reader and insert a removable card.")
+        print("  None." if notes else "  None. Check the reader and insert a removable SD-Card.")
     if notes:
         print("Skipped removable media")
         for note in sorted(notes):
@@ -307,7 +352,7 @@ def main():
         return
     if not args.dry_run:
         if not options:
-            raise ValueError("No suitable card was found")
+            raise ValueError("No suitable SD-Card was found")
         cli = imager(args.imager)
         choice = input("Drive number, or Enter to cancel: ")
         if not choice.isdigit() or not 1 <= int(choice) <= len(options):
@@ -319,16 +364,16 @@ def main():
     print(f"Writing layout of {required // 1048576} MiB. " +
           ("Expands at first boot." if size_mib is None else "Remaining space stays unallocated."))
     pair = generate()
-    if args.wifi or (not args.no_wifi and not args.dry_run and sys.stdin.isatty()):
-        wifi = choose_wifi()
+    if args.wifi or args.wifi_country or (not args.no_wifi and not args.dry_run and sys.stdin.isatty()):
+        wifi = choose_wifi(country=args.wifi_country)
         if wifi:
             pair["wifi"] = wifi
-            print("Wi-Fi enabled. Keep the card private. It contains a network key.")
+            print("Wi-Fi enabled. Keep the SD-Card private. It contains a network key.")
     with tempfile.TemporaryDirectory(prefix="ms43-") as tmp:
         if shutil.disk_usage(tmp).free < required + (64 << 20):
             raise ValueError(f"Free at least {required//1048576 + 64} MiB in the temporary directory first")
         output = Path(tmp) / "ms43pi.img"
-        print("Verifying the archive, expanded image and card identity…")
+        print("Verifying the archive, expanded image and SD-Card identity…")
         digest = prepare(ROOT / "ms43pi.img.xz", manifest, output, pair, package_for(args), size_mib)
         if args.dry_run:
             print("Dry run passed. No media were written. Test credentials discarded.")

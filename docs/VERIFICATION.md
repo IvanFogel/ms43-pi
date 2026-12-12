@@ -1,32 +1,32 @@
 # Bench verification
 
-This is a development build. The checks below separate emulation from physical observations. No firmware or calibration was written to an ECU. Do not treat a simulated result as clearance to flash or to run an engine.
+This is a development build. Standard verification ends with read-only checks. The [separate programming test](#authorized-spare-ecu-test) used one spare MS43 on a bench. No engine ran. These results establish communication and data integrity only.
 
 ## Results on 12 December 2026
 
 | Area | Evidence | Remaining test |
 | --- | --- | --- |
-| Image and sizes | The Pi kernel booted in QEMU using the 3B+ device tree. The 1,604 MiB image has a 512 MiB FAT boot partition, an 828 MiB SquashFS system, 256 MiB data and an 8 MiB start gap. A 1,792 MiB fixed layout yielded 444 MiB data. Automatic expansion on an 8 GiB virtual card yielded 6,844 MiB. | More physical cards and repeated cold starts. |
-| Persistence | Reboot retained the per-card identity, test bond and Flasher data, lost the test file written to the RAM overlay, and returned the expected partition sizes. The unprivileged service synchronized the emulated clock. Both shutdown cycles reached unmount and power-off. | The physical restart checks below cover identity, bond and SSH persistence. Repeat with a valid Pi licence. |
-| Linux installer | Imager 2.0.12 on clean Debian 13 in a VM wrote and verified a 1,792 MiB personalized image to a virtual removable USB disk. An independent comparison checked all 1,879,048,192 bytes. The installer excluded a write-protected card in a physical reader. Once unlocked, the physical card received the SSH-enabled 1,604 MiB automatic layout with Flasher. Imager verified the write and a separate uncached read matched all 1,681,915,904 image bytes. | Repeat the complete installation on a clean physical Linux host. |
+| Image and sizes | The Pi kernel booted in QEMU using the 3B+ device tree. The 1,604 MiB image has a 512 MiB FAT boot partition, an 828 MiB SquashFS system, 256 MiB data and an 8 MiB start gap. A 1,792 MiB fixed layout yielded 444 MiB data. Automatic expansion on an 8 GiB virtual SD-Card yielded 6,844 MiB. | More physical SD-Cards and repeated cold starts. |
+| Persistence | Reboot retained the per-installation identity, test bond and Flasher data, lost the test file written to the RAM overlay, and returned the expected partition sizes. The unprivileged service synchronized the emulated clock. Both shutdown cycles reached unmount and power-off. The physical board retained a valid licence and two Bluetooth bonds through two restarts. | Test additional SD-Cards and hardware. |
+| Linux installer | Imager 2.0.12 on clean Debian 13 in a VM wrote and verified a 1,792 MiB personalized image to a virtual removable USB disk. An independent comparison checked the complete image (about 1,879 MB). The installer excluded a write-protected SD-Card in a physical reader. Once unlocked, the physical SD-Card received the SSH-enabled 1,604 MiB automatic layout with Flasher. Imager verified the write and a separate uncached read matched the complete image (about 1,682 MB). | Repeat the complete installation on a clean physical Linux host. |
 | Wired maintenance | Two boots of a disposable Pi image with emulated Ethernet passed DHCP, host key pinning, password login and a password change through `passwd`. The new password, home file and Ed25519 host key persisted across the reboot. There was no default route. | Additional hardware and LANs. |
-| Windows installer | PowerShell parsed both scripts and produced the expected disk inventory with fixture Storage and CIM cmdlets. The launcher used Windows x64 Python 3.13.12 under Wine. A Windows fixture checked the target, command arguments, full 1,792 MiB file and SHA-256 without opening any disk. The minimum-size dry run also passed. | Clean Windows installation, real Storage cmdlets and Imager verification. |
+| Windows installer | A clean offline Windows 11 25H2 VM ran Windows PowerShell, real Storage and CIM cmdlets, Python 3.13.12 and Imager 2.0.12. The script offered only the removable 4 GiB test drive. Imager wrote and verified the 1,792 MiB layout. Independent readback matched the complete image (about 1,879 MB) and the pairing screen. | Test a physical SD-Card reader on Windows and the interactive Wi-Fi prompts in a Windows console. |
 | Android and offline link | The signed APK installed in an Android 15 emulator. With Wi-Fi and data disabled, it paired through Bluetooth Classic with camera denied and the manual code. It automatically reconnected after the virtual Pi power cycle. No Android INTERNET permission and no IP listeners on the virtual Pi without Ethernet. | In-car radio range and reconnection on a physical phone. |
-| Logging | The actual Tuner decoder and a simulated USB serial adapter supplied 96 MS43X001 channels. With Bluetooth disabled and the entire Android emulator suspended for 95 seconds, the same CSV gained 835 rows. The phone then resumed and reconnected. | Long recording on a compatible MS43X001 ECU with the phone powered off. |
+| Logging | With Bluetooth disabled and the Android emulator suspended for 95 seconds the simulated adapter supplied 835 more rows. The app reconnected. The physical MS43X001 spare supplied 1,563 complete samples across standalone logging, Tuner and return to standalone logging. | A longer run with the physical phone powered off and repeated ECU starts. |
 | Transfers | The active CSV download contained 1,593 samples plus the header, 100 columns and 489,268 bytes. The saved document and the matching Pi snapshot had SHA-256 `6f07c088998172285e820f823bd391307fe4ede6a99cbf26671e45f485bf07b0`. Synthetic 64 KiB and 512 KiB BINs and an XDF were uploaded, removed from the Android downloads folder and downloaded again through the signed APK. All three SHA-256 values matched. | Repeat with an actual phone and the intended document provider. |
 | Tuning and Flashing | The ARM64 Tuner and the official MS4X Flasher desktop were used over the emulated Bluetooth link. Viewer reconnection left the desktop running. USB handover finished the active CSV before Flasher opened. Closing it restarted the standalone logger in a new CSV. | Interactive latency and reconnection on a real phone. |
-| Activation | The app obtained the hardware ID from the official activation prompt. The official picker accepted a deliberately invalid test file for import. It stayed unverified after a reboot. Identify and Check showed **Licence rejected**. A separate local PC test exercised a valid existing licence and read controls. | Repeat with the accepted Pi licence after a board restart. |
-| Physical adapter | The publisher's Flasher 1.6.1 on the workstation identified a spare bench MS43. Two independent 65,536-byte partial reads matched byte for byte. The target identified as 430069 and the MS43X001 logger received no valid sample. The reads and licence stay outside the kit. | Check recording with a compatible MS43X001 source. The stock 430069 control unit cannot verify this mode. |
+| Activation | The app obtained the hardware ID from the official activation prompt. A deliberately invalid test import stayed unverified after a reboot. Identify and Check showed **Licence rejected**. The official client accepted a genuine licence on the physical Pi. The licence files, activation record and authenticated status survived both restarts. | Repeat with a second board and its own licence. |
+| Physical adapter | Flasher 1.6.1 on the workstation and Pi read the same 65,536-byte calibration from the spare. The stock 430069 software supplied no MS43X001 samples. The same cable worked with the spare after the separate V10.4 programming test, including live overlay detection. | Test additional adapters and a physical USB replug between sessions. |
 
 A test run with multithreaded CPU emulation stopped in early Linux startup, before the appliance service started. An identical retry passed. The boot harness now uses single-threaded TCG for its four virtual cores. All six repeat boots passed across the three size settings. The interactive test keeps the normal QEMU CPU configuration. The physical results below cover a single 3B+.
 
-Virtual cards matching the reader sizes of 7,948,206,080 and 125,829,120,000 bytes each passed two boots with automatic sizing and two with an explicit size filling the card. Data partitions measured 6,232 MiB and 118,652 MiB respectively.
+Virtual SD-Cards matching the reader sizes of approximately 7,948 MB and 125,829 MB each passed two boots with automatic sizing and two with an explicit size filling the SD-Card. Data partitions measured 6,232 MiB and 118,652 MiB respectively.
 
 ## Physical Pi 3B+ bench results
 
-The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tested the subsequent power, radio and SSH session changes in the board's RAM overlay. The development kit incorporates those changes in the read-only system. The board used a real FTDI cable and stock 430069 bench ECU. There were no ECU writes.
+The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tested the subsequent power, radio and SSH session changes in the board's RAM overlay. The development kit incorporates those changes in the read-only system. The initial read-only tests used a real FTDI cable and stock 430069 bench ECU.
 
-- **Storage and login** — The 125,829,120,000-byte card expanded its data partition to 124,415,622,656 bytes. The OS used a read-only SquashFS lower layer and the boot partition was read-only. The Pi received a wired DHCP address with no default route. A workstation paired over Bluetooth, authenticated with the card secret and synchronised the clock. The SSH public key matched the Bluetooth fingerprint and the installed machine identity matched the prepared card.
+- **Storage and login** — The physical SD-Card reported 125,829 MB. Its data partition expanded to 124,416 MB. The OS used a read-only SquashFS lower layer and the boot partition was read-only. The Pi received a wired DHCP address with no default route. A workstation paired over Bluetooth, authenticated with the SD-Card secret and synchronised the clock. The SSH public key matched the Bluetooth fingerprint and the installed machine identity matched the prepared SD-Card.
 - **Android** — The signed APK ran on a disposable Android 15 emulator with mobile data and Wi-Fi off. A local test radio connected the emulator to the workstation's Bluetooth Classic connection to the physical Pi. The two links used separate secrets. The app displayed the actual Pi's adapter, capacity, wired SSH address, fingerprint, last voltage alarm and CPU limit. This setup includes an extra radio bridge and does not measure phone-only latency.
 - **Voltage** — The Pi initially reported `0x50005` through [vcgencmd](https://www.raspberrypi.com/documentation/computers/os.html#get_throttled). In 26-second logger trials with half-second sampling, the alarm was asserted in 28 and 32 of 52 samples at the 1.4 GHz ceiling, four of 52 in both 900 MHz trials and zero of 52 at 600 MHz. These counts describe the kernel alarm, not independent voltage measurements. At 900 MHz we subsequently ran both desktops and the recording test for over 20 minutes without a new kernel voltage alarm. The board helper automatically lowered a 1 GHz test ceiling to 900 MHz using this boot's alarms. Vehicle power quality remains untested.
 - **Tuning** — At 900 MHz the first Tuner window appeared about 39 seconds after the request. All six workspaces rendered. After a controller fault, the same desktop resumed on Compare. The next five tab selections produced a visible screen change in 0.55 to 2.05 seconds including ADB input and screen capture. Closing the program returned the adapter to the logger.
@@ -37,7 +37,7 @@ The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tes
 
 ### Headless pairing and the licensed Pi read
 
-A physical Android phone paired with the headless board and opened Flasher over Bluetooth. The pairing window closed after authentication. The official application imported a genuine hardware-specific licence and recognized it on a fresh application launch. The app protocol reported activation. The Ethernet restart tests predate this licence.
+A physical Android phone paired with the headless board and opened Flasher over Bluetooth. The pairing window closed after authentication. The official application imported a genuine hardware-specific licence and recognized it on a fresh application launch. The app protocol reported activation. The first Ethernet deployment predated the licence. The second tested its persistence.
 
 The first licensed Flasher session stalled while opening the serial connection. A fresh session identified software 430069 and successfully read the calibration. The 65,536 bytes saved to Reads matched both independent workstation backups. A subsequent download over the authenticated Bluetooth protocol matched all three byte for byte. The downloads, hardware ID and licence remain outside this project. Another connection attempt stalled before the full read. The follow-up tests below isolated a repeatable stall.
 
@@ -51,23 +51,51 @@ The host integration tests use the compiled decoder and check two kinds of power
 
 ### Physical Ethernet deployment of `83d23bd`
 
-We installed the update over the wired connection on the original `77369a2` card. The one-time migration saved and verified the previous boot configuration, installed the update loader and returned the boot partition to read-only mode. The OpenSSH client transferred the signed 740,455-byte package. The Pi accepted SHA-256 `c42553d34f37d3291288807ce64004d528d3718c5a302eb3cb6785f6dc26b665`.
+We installed the update over the wired connection on the original `77369a2` SD-Card. The one-time migration saved and verified the previous boot configuration, installed the update loader and returned the boot partition to read-only mode. The OpenSSH client transferred the signed 740,455-byte package. The Pi accepted SHA-256 `c42553d34f37d3291288807ce64004d528d3718c5a302eb3cb6785f6dc26b665`.
 
 | Check | Result |
 |---|---|
 | Trial | A new boot ID, the original SSH host key and the same Bluetooth bond. The APK showed the running revision and trial warning. Confirming over SSH cleared the warning on the open Settings screen. |
 | Confirmation | A second distinct boot ID and the same active revision. No trial or pending update. All 14 running files matched the signed contents after each restart. The underlying OS remained on its original read-only image. |
-| User data | Checksums matched for card identity, SSH, Bluetooth bond, settings, logs, activation folder, files, saved reads and Flasher data. The log, calibration and licence folders were empty for this test. Valid licence persistence is still outstanding. |
+| User data | Checksums matched for SD-Card identity, SSH, Bluetooth bond, settings, logs, activation folder, files, saved reads and Flasher data. The log, calibration and licence folders were empty for this first deployment. |
 | Supply | The kernel reported low voltage during both starts. The power helper automatically limited the CPU to 900 MHz. The final normalisation events were about 65 and 58 seconds into the respective boots. The second boot had eight low readings among 120 half-second samples taken as SSH returned. This does not qualify vehicle power. |
 | Standalone logger | With the Android emulator stopped and its Bluetooth off, the isolated ARM test produced 525 complete rows in 100,687 ms from simulated MS43X001 data. All 96 channels were present. None of the 219 half-second voltage samples taken alongside it showed an alarm. The process had a private device namespace and the test data was discarded. |
 
-The original and new blank images both passed the separate five-boot virtual update test, including reversion of an unconfirmed trial. The released kit passed two clean Debian virtual imaging runs with and without Flasher. The minimum, 1,792 MiB, automatic and whole-card layouts each passed repeat boots. The last two used virtual disks matching the two physical cards' reported capacities of 7,948,206,080 and 125,829,120,000 bytes.
+The original and new blank images both passed the separate five-boot virtual update test, including reversion of an unconfirmed trial. The released kit passed two clean Debian virtual imaging runs with and without Flasher. The minimum, 1,792 MiB, automatic and full-size SD-Card layouts each passed repeat boots. The last two used virtual disks matching the two physical SD-Cards' reported capacities of approximately 7,948 MB and 125,829 MB.
+
+### Authorized spare ECU test
+
+This was a separate, one-time test on the spare. No programming step belongs in the installer or acceptance procedure. Three independent 512 KiB OBD reads of the original unit were identical. The genuine licensed Flasher on the Pi reported success for both the program and calibration. After power to the spare and the OBD side of the cable was cycled together, a fresh 512 KiB read verified every byte against the following sources.
+
+| Region | Length | Matched |
+|---|---:|---|
+| `0x00000–0x0FFFF` | 65,536 bytes | The spare’s pre-write OBD read |
+| `0x10000–0x6FFFF` | 393,216 bytes | The intended MS43X001 V10.4 program |
+| `0x70000–0x7FFFF` | 65,536 bytes | The selected calibration |
+
+The first region accounted for every difference from the proposed full image. All five checksums passed on the unmodified readback. The Tuner running on the Pi detected **Overlay 10.4**, 135 maps and seven settings groups. It displayed zero of 896 bytes used. We sent no live changes to the spare. The drive scenarios and a map change ran only in the emulator. All personal BINs, XDFs, captures and credentials remain outside the project.
+
+| Physical recording | Samples | Duration | Mean rate |
+|---|---:|---:|---:|
+| Standalone | 838 | 117.969 s | 7.10 Hz |
+| Tuner | 498 | 121.152 s | 4.10 Hz |
+| Standalone after closing Tuner | 227 | 32.071 s | 7.05 Hz |
+
+Each row had four metadata fields and 96 finite numeric values. Engine speed was zero throughout. A Bluetooth controller error interrupted one download. The connection recovered without restarting the logger. An authenticated retry returned a 221,679-byte snapshot covering 737 rows plus the header. It matched the start of the completed CSV byte for byte. Recording continued during transfer.
+
+### Physical Ethernet deployment of `40798fa`
+
+With the shared bench supply off and the Pi idle, the installed loader accepted the 740,829-byte signed package over Ethernet. The first restart loaded the trial. After confirmation the second restart kept the release active with `83d23bd` available for rollback. There was no pending update or trial. Both restarts produced distinct boot IDs and all 14 installed files matched the signed contents each time.
+
+- The boot partition and underlying OS remained read-only. The boot line, update loader, machine identity, SSH keys and login state matched the baseline. Both Bluetooth link keys, both copies of the genuine licence, the activation record, three logs, five saved reads and two uploaded files passed the same comparisons.
+- The pinned SSH connection and authenticated Bluetooth link worked after each restart. The link reported activation and the expected running revision. Clock synchronisation succeeded. Low voltage recurred at startup and the board capped its CPU at 900 MHz. The alarm cleared before the follow-up checks.
+- Flasher opened with a soft pending signal limit of one and no temporary garbage-collection override. The saved licence still matched the import. Closing the idle window returned control to the logger, and all stored files passed a final comparison. This update made no ECU changes.
 
 ## Reproduce the checks
 
 See [build instructions](BUILD.md) for the unit, decoder, APK and boot commands. The tests inject a disposable boot script into a copy of the blank image. QEMU's raspi3b model lacks the onboard Bluetooth controller and watchdog. The harness disables those nodes only in its test device tree. The distributed boot files are unchanged.
 
-The host tests cover installer paths, rejection of a personalized base card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eleven Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
+The host tests cover installer paths, rejection of a personalized base SD-Card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eleven Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
 
 ### Linux imaging
 
@@ -77,19 +105,30 @@ Use a Linux host with KVM, qemu-system-x86_64, qemu-img, xorriso and mkfs.ext4. 
 python3 tools/linux_test.py --debian /path/to/debian-13-generic-amd64.qcow2 --imager /path/to/imager.AppImage
 ```
 
-Add `--flasher-deb /path/to/ms4x-flasher_1.6.1_amd64.deb` to test offline Flasher preparation and interactive Wi-Fi setup. A pseudo-terminal checks both password prompts with echo disabled and the host checks the resulting profile. The VM uses a fresh overlay, an isolated virtual hub and a regular-file USB fixture. The guest checks its hypervisor, machine product, disk capacity and fixture serial before confirming erasure. No USB device or host disk is forwarded.
+Add `--flasher-deb /path/to/ms4x-flasher_1.6.1_amd64.deb` to test offline Flasher preparation and interactive Wi-Fi setup. A pseudo-terminal checks automatic country selection from the Stockholm time zone and a single password prompt with echo disabled. The host checks the resulting profile. The VM uses a fresh overlay, an isolated virtual hub and a regular-file USB fixture. The guest checks its hypervisor, machine product, disk capacity and fixture serial before confirming erasure. No USB device or host disk is forwarded.
+
+### Windows imaging
+
+We tested the extracted kit in a path containing a space on a fresh Windows 11 Home 25H2 guest (build 26200.6584). The VM used no network adapter, host disks or forwarded USB devices. The OS disk was separate from the two file-backed USB test drives. Windows' default client execution policy blocked direct invocation. The process-scoped `RemoteSigned` command in the [Windows instructions](../README.md#windows) worked for both the launcher and the child inventory script.
+
+1. Check the guest disk inventory against the hypervisor. Include the boot disk, a 2 GiB read-only USB disk and a 4 GiB removable USB disk. Confirm only the latter is offered by `--list`. Cancel once at the drive prompt and verify neither disk received a write.
+2. Keep Imager's system-drive protection enabled. Imager rejected the generic QEMU hard disk model before writing any bytes. Its [Windows inventory](https://github.com/raspberrypi/rpi-imager/blob/v2.0.12/src/drivelist/drivelist_windows.cpp) classifies that model as a virtual hard disk. For the removable SD-Card test use a separate USB bulk-only transport with a clearly labelled removable SCSI disk. Recheck its number, serial, bus, capacity and write protection in the guest.
+3. Use the extracted launcher with `--size-mib 1792 --no-wifi` and the local official Flasher package. Select only the verified disposable SD-Card and supply its exact confirmation phrase. Check the exit status and keep the final pairing display private.
+4. Shut the guest down. Reconstruct the expected image from its fresh identity using the same byte comparison as `tools/linux_test.py`. Check the optional package and compare the entire image. Recreate the pairing display, normalise line endings and compare its SHA-256 with the guest output. Decode the QR and compare the name and manual code with the SD-Card.
+
+Every image byte matched, including the official package. The pairing display hash and decoded credentials agreed. The protected disk received zero writes and all 2 GiB remained zero. The separate minimum-size dry run, simulated inventory checks and launcher tests also passed.
 
 ### Wired maintenance login
 
-Run `python3 tools/ssh_test.py` on Linux with OpenSSH, mtools and QEMU. Supply the initial build password at the private prompt. The harness boots a temporary copy with a restricted emulated Ethernet adapter. Only a loopback port reaches the guest. The guest checks its DHCP address, absence of a default route and the public-key fingerprint returned by the Bluetooth status handler. The client pins the console-provided host key before the first login. It runs `passwd` through a terminal and checks the new password, home directory and host key again after a reboot. The password change affects only this temporary card.
+Run `python3 tools/ssh_test.py` on Linux with OpenSSH, mtools and QEMU. Supply the initial build password at the private prompt. The harness boots a temporary copy with a restricted emulated Ethernet adapter. Only a loopback port reaches the guest. The guest checks its DHCP address, absence of a default route and the public-key fingerprint returned by the Bluetooth status handler. The client pins the console-provided host key before the first login. It runs `passwd` through a terminal and checks the new password, home directory and host key again after a reboot. The password change affects only this temporary SD-Card.
 
-The separate boot test omits the Ethernet device. It checks that the maintenance service preserves per-card keys and that no network ports are open in that configuration.
+The separate boot test omits the Ethernet device. It checks that the maintenance service preserves per-installation keys and that no network ports are open in that configuration.
 
-The upgrade tests also ran against the original `77369a2` card image and the Wi-Fi-capable base image. Each passed five virtual boots covering staging, automatic rollback of an unconfirmed trial, restaging, confirmation, persistence, rollback selection and cancellation.
+The upgrade tests also ran against the original `77369a2` SD-Card image and the Wi-Fi-capable base image. Each passed five virtual boots covering staging, automatic rollback of an unconfirmed trial, restaging, confirmation, persistence, rollback selection and cancellation.
 
 ### Optional Wi-Fi
 
-Run `python3 tools/boot_test.py --wifi --size-mib min` on a Linux host with the image test tools. On both boots the isolated ARM guest uses two mac80211_hwsim radios. A WPA2 access point and DHCP server run in a separate network namespace. The real image starts its Wi-Fi service and a device-bound SSH socket. The test checks the restricted configuration, absence of an IPv4 default route, reported Wi-Fi address and an authenticated SSH command using a disposable key. First the test logs in over Wi-Fi alone. It then adds a virtual Ethernet port, checks both SSH sockets and repeats the Wi-Fi login. The default test checks that a card without credentials starts without a Wi-Fi configuration or listener.
+Run `python3 tools/boot_test.py --wifi --size-mib min` on a Linux host with the image test tools. On both boots the isolated ARM guest uses two mac80211_hwsim radios. A WPA2 access point and DHCP server run in a separate network namespace. The real image starts its Wi-Fi service and a device-bound SSH socket. The test checks the restricted configuration, absence of an IPv4 default route, reported Wi-Fi address and an authenticated SSH command using a disposable key. First the test logs in over Wi-Fi alone. It then adds a virtual Ethernet port, checks both SSH sockets and repeats the Wi-Fi login. The default test checks that an SD-Card without credentials starts without a Wi-Fi configuration or listener.
 
 Both Wi-Fi boots passed. With `tools/link_test.py --wifi`, the Android 15 emulator displayed the same Wi-Fi address in Settings over Bluetooth while the simulated drive was recording. Android Wi-Fi and mobile data were off. A real access point and onboard Pi WLAN remain to be tested.
 
@@ -115,7 +154,7 @@ python3 tools/link_test.py --size-mib 1792 --flasher-deb /path/to/ms4x-flasher_1
 
 The test bridges only the simulated radio to BlueZ. A separate synthetic serial fixture supplies MS43X001 responses. No physical adapter is accessible to the guest. The log shows CSV counts, active sessions, bond counts and desktop state. Use the temporary name and code to pair. Check Dashboard, download a CSV, upload synthetic BIN/XDF files, open Tuner, interrupt Bluetooth and resume the same desktop. Close the program in its desktop. For activation testing, use a throwaway invalid fixture. Do not reuse a licence from another machine.
 
-Use Settings to shut down the Pi. The test starts the same virtual card again and keeps the simulated Bluetooth controller. Confirm automatic reconnection and retention of the imported state. Reopen Flasher, identify the simulated unit and check that the invalid licence cannot lead to Activated. Shut down the Pi again to end the test. The test card and code are discarded.
+Use Settings to shut down the Pi. The test starts the same virtual SD-Card again and keeps the simulated Bluetooth controller. Confirm automatic reconnection and retention of the imported state. Reopen Flasher, identify the simulated unit and check that the invalid licence cannot lead to Activated. Shut down the Pi again to end the test. The test SD-Card and code are discarded.
 
 ### Optional camera check
 
@@ -133,7 +172,7 @@ In the other terminal, start the AVD with `-port 5580 -no-snapshot` and the prin
 
 ## Physical acceptance before release
 
-1. Use dedicated test media. To retain an existing installation, back up the entire original device, verify length and hashes against a fresh read and the decoded backup, and retain the image outside the source tree. A partial backup cannot restore an entire card.
-2. On both clean Windows and Linux hosts, confirm protected disks stay absent, cancellation leaves the fixture unchanged, and Imager verifies a separate test card. Compare the written content and check the printed QR and manual code agree.
+1. Use dedicated test media. To retain an existing installation, back up the entire original device, verify length and hashes against a fresh read and the decoded backup, and retain the image outside the source tree. A partial backup cannot restore an entire SD-Card.
+2. On both clean Windows and Linux hosts, confirm protected disks stay absent, cancellation leaves the fixture unchanged, and Imager verifies a separate test SD-Card. Compare the written content and check the printed QR and manual code agree.
 3. On the 3B+, confirm first boot without internet, data size, pairing, reboot, clock sync, standalone logging, low storage handling and CSV hashes. Check recovery after a phone shutdown and after USB removal between sessions.
 4. Measure Tuner and Flasher responsiveness, try the genuine Pi activation flow and confirm its persisted result. On a powered bench unit, limit the ECU check to identification and a read. No flashing is required.

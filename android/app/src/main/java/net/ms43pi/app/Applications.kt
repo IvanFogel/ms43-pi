@@ -49,7 +49,7 @@ internal fun TuningScreen(garage: Garage, pi: Pi, files: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Title("MS43 Tuner", "Select a workspace to open on the Pi.") }
+        item { Title("MS43 Tuner", "By raph559 · Bench tested only · Use at your own risk.") }
         if (running) item {
             Block {
                 Label("Session open", Mint)
@@ -110,7 +110,7 @@ internal fun TuningScreen(garage: Garage, pi: Pi, files: () -> Unit) {
         }
     }
     pending?.let { command ->
-        Confirm("Open MS43 Tuner?", "The Pi will finish the current log and give Tuner the USB adapter. Logging resumes when Tuner receives samples. Close Tuner in its desktop to return to the standalone logger.",
+        Confirm("Open MS43 Tuner?", "$BENCH_WARNING\n\nThe Pi will finish the current log and give Tuner the USB adapter. Logging resumes when Tuner receives samples. Close Tuner in its desktop to return to the standalone logger.",
             "Open Tuner", { pending = null }) {
             pending = null
             garage.open("tuning", command)
@@ -165,6 +165,7 @@ internal fun FlashingScreen(garage: Garage, pi: Pi) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Title("MS4X Flasher") }
+        item { Detail(BENCH_WARNING, Warn) }
         if (busy) item {
             Detail("Close Tuner in its desktop to release the adapter.", Warn)
             Secondary("Return to Tuner") { garage.open("tuning") }
@@ -178,7 +179,7 @@ internal fun FlashingScreen(garage: Garage, pi: Pi) {
                     else -> "Activation required"
                 }, color = Bright, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 if (!pi.connected) Detail("Connect in Settings to check this Pi’s licence.")
-                else if (!hasTool) Detail("Prepare a card with the official Flasher package to use this tab.")
+                else if (!hasTool) Detail("Prepare an SD-Card with the official Flasher package to use this tab.")
                 else {
                     Label("Status")
                     Text(if (licence.checking) "Checking Flasher…" else licence.label(),

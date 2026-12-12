@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""One-time, local migration of the first Ethernet-capable development card (77369a2)."""
+"""One-time, local migration of the first Ethernet-capable development SD-Card (77369a2)."""
 import argparse
 import base64
 import fcntl
@@ -23,7 +23,7 @@ HOOK = b"systemd.set_credential_binary=systemd.unit-dropin.ms43-provision.servic
 
 def plan(line, machine):
     if not re.fullmatch(b"[a-f0-9]{32}", machine) or machine == b"0"*32:
-        raise ValueError("Invalid card identity")
+        raise ValueError("Invalid SD-Card identity")
     for growth in (b"0", b"1"):
         original = (b"console=tty1 root=PARTUUID=0b2f08c5-02 rootfstype=squashfs rootwait ms43.grow="
                     + growth + b" overlayroot=tmpfs:recurse=0 systemd.machine_id=" + machine
@@ -99,7 +99,7 @@ def remount(mode):
 def check_mounts():
     for path, target in ((BOOT, b"/dev/mmcblk0p1 vfat"), (DATA, b"/dev/mmcblk0p3 ext4")):
         if sp.check_output(["findmnt", "-rn", "-o", "SOURCE,FSTYPE", path]).strip() != target:
-            raise ValueError("Unexpected card layout")
+            raise ValueError("Unexpected SD-Card layout")
     flags = sp.check_output(["findmnt", "-rn", "-o", "OPTIONS", BOOT]).strip().split(b",")
     if not {b"ro", b"nosuid", b"nodev", b"noexec"}.issubset(flags):
         raise ValueError("Expected protected read-only boot partition")

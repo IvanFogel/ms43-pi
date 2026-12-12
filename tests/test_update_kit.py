@@ -15,7 +15,8 @@ class PortableKitTest(unittest.TestCase):
         self.root = Path(folder.name)
         self.kit = self.root / "kit"
         self.files = {name: b"mock" for name in bundle.REQUIRED}
-        self.files["README.md"] = (b"## Wired SSH\n## Update the Pi over Ethernet\n"
+        self.files["README.md"] = (b"# MS43 Pi\n\n### Default SSH login\n## Credits and licence\n"
+                                   b"## Wired SSH\n## Update the Pi over Ethernet or Wi-Fi\n"
                                    b"Run the updater.\n## Pi supply and radio\n")
         self.files["image.json"] = json.dumps({
             "sourceRevision": "a" * 40, "tunerRevision": "b" * 40, "size": 1,
@@ -41,6 +42,12 @@ class PortableKitTest(unittest.TestCase):
             self.assertEqual(set(kit.namelist()), {prefix + k for k in bundle.REQUIRED | {"SHA256SUMS"}})
             self.assertTrue(kit.getinfo(prefix + "update-ms43pi.sh").external_attr >> 16 & 0o111)
             self.assertEqual(kit.read(prefix + "MS43-Pi.ms43"), b"mock")
+            guide = kit.read(prefix + "README.md")
+            self.assertIn(b"### Default SSH login", guide)
+            self.assertIn(b"## Credits and licence", guide)
+            self.assertEqual(guide.count(b"Run the updater.\n"), 1)
+            self.assertIn(prefix + "LICENSE", kit.namelist())
+            self.assertIn(prefix + "notices/TUNER_CHANGES.md", kit.namelist())
             self.assertNotIn("size", json.loads(kit.read(prefix + "image.json")))
             for line in kit.read(prefix + "SHA256SUMS").decode().splitlines():
                 checksum, name = line.split("  ", 1)

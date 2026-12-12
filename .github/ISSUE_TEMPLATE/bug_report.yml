@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a reproducible problem or unexpected behaviour.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow [private reporting](https://github.com/IvanFogel/ms43-pi/blob/main/SECURITY.md).
+        Do not attach ECU files, VINs, activation details, pairing codes, QR images, logs, network credentials or SD-Card images.
+        Do not repeat a risky operation to reproduce a fault.
+  - type: input
+    id: version
+    attributes:
+      label: Software versions
+      description: Include the kit revision, APK version and Pi software version if known.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Test setup
+      description: List the OS, Pi model, Android version, cable type and whether you used a simulator or physical bench. Omit serial numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps and result
+      description: What did you do, what did you expect, and what happened? Use a minimal example with synthetic data.
+    validations:
+      required: true
