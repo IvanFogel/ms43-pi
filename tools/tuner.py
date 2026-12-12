@@ -8,9 +8,11 @@ import tarfile
 
 from channels import ROOT, ADX, catalogue
 from credits import PI_NOTICES, copy_notices
+import overlay
 
 REV = "6152f7c83fd85b20de7371f29c10a096292617c9"
 URL = "https://github.com/raph559/MS43_TUNER.git"
+DEFINITIONS = (ADX, "ms43x001_live_inputs.json", "ms43x001_map_use.json")
 BUILD = ROOT / ".build"
 TREE = BUILD / "tuner"
 SRC = BUILD / "tuner-source"
@@ -37,7 +39,7 @@ def export():
         shutil.rmtree(SRC)
     SRC.mkdir()
     with sp.Popen(["git", "-C", TREE, "archive", REV, "src", "LICENSE", "NOTICE.md",
-                   "definitions/" + ADX, "definitions/*.json"], stdout=sp.PIPE) as archive:
+                   *("definitions/" + name for name in DEFINITIONS)], stdout=sp.PIPE) as archive:
         with tarfile.open(fileobj=archive.stdout, mode="r|") as tf:
             tf.extractall(SRC, filter="data")
         if archive.wait():
@@ -45,9 +47,15 @@ def export():
     import json
     if catalogue(SRC / "definitions" / ADX) != json.loads((ROOT / "pi/ms43pi/channels.json").read_text()):
         raise ValueError("Run tools/channels.py after reviewing the ADX")
+    for source in overlay.SOURCES:
+        (SRC / source).parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / source, SRC / source)
+    (SRC / "definitions" / overlay.NAME).write_bytes(overlay.generate(SRC / overlay.TABLE))
     core = SRC / "src/MS43Logger.Core"
     app = SRC / "src/MS43Logger.AvaloniaApp"
     shutil.rmtree(SRC / "src/MS43Logger.Cli")
+    loader = core / "LiveTuning/OverlayCatalogue.cs"
+    replace(loader, '"live_overlay_v4_catalog.json"', f'"{overlay.NAME}"')
     for variant in ["22", "25", "30"]:
         replace(core / "BundledDefinitions.cs",
                 f'            ["b{variant}"] = "Siemens_MS43_Extended_Log_v2.9_M54B{variant}.adx",\n', '')
@@ -70,7 +78,7 @@ def export():
         if (args is ["--catalogue"]) return PiBridge.Describe();
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }""")
-    for path in (core / "BundledDefinitions.cs", core / "Ds2Session.cs", vm,
+    for path in (loader, core / "BundledDefinitions.cs", core / "Ds2Session.cs", vm,
                  app / "MainWindow.axaml.cs", app / "Program.cs"):
         source = path.read_text(encoding="utf-8-sig")
         path.write_text(CHANGE_NOTICE + "\n" + source, encoding="utf-8")
@@ -95,6 +103,7 @@ def main():
         run("dotnet", "publish", app, "-c", "Release", "--self-contained", "true", "-r", rid,
             "--no-restore", "-o", target, "-p:DebugType=None", "-p:ContinuousIntegrationBuild=true",
             "-p:PathMap=" + str(SRC) + "=/src")
+        overlay.check_core((target / "MS43Logger.Core.dll").read_bytes())
         for file in ("LICENSE", "NOTICE.md", "TUNER_CHANGES.md"):
             shutil.copyfile(SRC / file, target / file)
         copy_notices(target / "notices", PI_NOTICES)

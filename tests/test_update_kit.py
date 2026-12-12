@@ -20,6 +20,7 @@ class PortableKitTest(unittest.TestCase):
                                    b"Run the updater.\n## Pi supply and radio\n")
         self.files["image.json"] = json.dumps({
             "sourceRevision": "a" * 40, "tunerRevision": "b" * 40, "size": 1,
+            "overlayRevision": "c" * 40, "overlayCatalogueSha256": "d" * 64,
             "apkSha256": bundle.digest(b"mock"), "updateSha256": bundle.digest(b"mock")}).encode()
         self.files["ms43pi.img.xz"] = b"excluded"
         self.files["installer/install.py"] = b"excluded"
@@ -48,7 +49,10 @@ class PortableKitTest(unittest.TestCase):
             self.assertEqual(guide.count(b"Run the updater.\n"), 1)
             self.assertIn(prefix + "LICENSE", kit.namelist())
             self.assertIn(prefix + "notices/TUNER_CHANGES.md", kit.namelist())
-            self.assertNotIn("size", json.loads(kit.read(prefix + "image.json")))
+            meta = json.loads(kit.read(prefix + "image.json"))
+            self.assertNotIn("size", meta)
+            self.assertEqual(meta["overlayRevision"], "c" * 40)
+            self.assertEqual(meta["overlayCatalogueSha256"], "d" * 64)
             for line in kit.read(prefix + "SHA256SUMS").decode().splitlines():
                 checksum, name = line.split("  ", 1)
                 self.assertEqual(checksum, bundle.digest(kit.read(prefix + name)))

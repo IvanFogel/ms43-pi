@@ -17,6 +17,37 @@ from seed import BootVolume, generate, set_capacity
 IMAGE = ROOT / "out/ms43pi.img"
 
 
+class TunerExportTest(unittest.TestCase):
+    def test_only_credited_definitions_and_reproducible_overlay(self):
+        with tempfile.TemporaryDirectory() as folder:
+            tree = Path(folder)
+            definitions = tree / "definitions"
+            definitions.mkdir()
+            for name in kit.DEFINITIONS:
+                (definitions / name).touch()
+            for name in kit.overlay.SOURCES:
+                (tree / name).parent.mkdir(exist_ok=True)
+                shutil.copyfile(ROOT / name, tree / name)
+            target = definitions / kit.overlay.NAME
+            target.write_bytes(kit.overlay.generate())
+            kit.check_tuner_export(tree)
+            self.assertEqual(sp.check_output([sys.executable, "-I", "tools/overlay.py"], cwd=tree),
+                             target.read_bytes())
+            for name in ("live_overlay_v4_catalog.json", "live_overlay_byte_maps.json", "extra.adx"):
+                with self.subTest(extra=name):
+                    (definitions / name).touch()
+                    with self.assertRaisesRegex(ValueError, "definitions"):
+                        kit.check_tuner_export(tree)
+                    (definitions / name).unlink()
+            target.write_bytes(b"[]")
+            with self.assertRaisesRegex(ValueError, "Stale generated"):
+                kit.check_tuner_export(tree)
+            target.write_bytes(kit.overlay.generate())
+            (tree / kit.overlay.TABLE).write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Stale overlay source"):
+                kit.check_tuner_export(tree)
+
+
 @unittest.skipUnless(IMAGE.is_file(), "Build the blank image for kit tests")
 class KitTest(unittest.TestCase):
     def setUp(self):

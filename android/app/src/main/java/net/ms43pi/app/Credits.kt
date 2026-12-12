@@ -53,7 +53,7 @@ internal fun Credits(close: () -> Unit) {
                     item { Detail("© 2026 IvanFogel and MS43 Pi contributors. Supplied without warranty.") }
                     item { Detail(BENCH_WARNING, Warn) }
                     item { Label("On the Pi") }
-                    item { Detail("MS43 Tuner by raph559. MS43X001 logging definition and optional MS4X Flasher by the MS4X Dev Team.") }
+                    item { Detail("MS43 Tuner by raph559. The map catalogue comes from raph559’s V10.4 overlay for MS4X’s MS43X001. Logging definition and optional MS4X Flasher by the MS4X Dev Team.") }
                     item { Label("On Android") }
                     item { Detail("Remote desktop by noVNC and pako. QR scanning by ZXing and JourneyApps. Built with AndroidX, Jetpack Compose and Kotlin.") }
                     item {

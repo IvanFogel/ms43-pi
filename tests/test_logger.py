@@ -54,6 +54,17 @@ class TunerTest(unittest.TestCase):
         self.assertCountEqual(info["channels"], IDS)
         self.assertEqual(info["sha256"], "c48198e5146ca101fd66d07051337f2feac63177ce1ff6ea12ecc2b6be9cd0f4")
 
+    def test_overlay_matches_previous_tuner_runtime(self):
+        info = json.loads(subprocess.check_output([EXE, "--catalogue"], timeout=12))
+        maps = info["overlayMaps"]
+        self.assertEqual(info["baseMapCount"], 124)
+        self.assertEqual([row["Index"] for row in maps], list(range(143)))
+        self.assertTrue(maps[139]["Reserved"])
+        # All public map fields from the unmodified v0.2.0 loader, including the first five aliases.
+        data = json.dumps(maps, sort_keys=True, separators=(",", ":")).encode()
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "7e9b4e175a55d39e41afcc87c18f61e09adbe713b564caf008484e268ae68475")
+
     def test_actual_serial_decoder_and_handover(self):
         master, slave = pty.openpty()
         stop = threading.Event()

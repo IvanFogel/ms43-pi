@@ -6,17 +6,21 @@ import os
 from pathlib import Path
 import stat
 import subprocess as sp
+import sys
 import tempfile
 import zipfile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+ROOT = Path(__file__).resolve().parents[1]
 if __package__:
     from .system import update
 else:
     from system import update
+    sys.path.insert(0, str(ROOT))
 
-ROOT = Path(__file__).resolve().parents[1]
+from tools.overlay import check_core
+
 NAME = "MS43-Pi.ms43"
 
 
@@ -75,6 +79,7 @@ def release(key, revision):
     for path in update.REQUIRED - files.keys():
         base = folder if path.startswith("opt/ms43-tuner/") else ROOT / "image/system"
         files[path] = (base / Path(path).name).read_bytes()
+    check_core(files["opt/ms43-tuner/MS43Logger.Core.dll"])
     blob = pack(key, revision, abi, files)
     if update.unpack(blob, key.public_key().public_bytes_raw(), abi) != (revision, files):
         raise ValueError("Signed package did not round-trip")

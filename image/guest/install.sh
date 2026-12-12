@@ -91,7 +91,12 @@ runuser -u ms43 -- env PYTHONPATH=/opt/ms43 python3 -B -c 'from ms43pi.bluetooth
 runuser -u ms43 -- /opt/ms43-tuner/MS43Logger.AvaloniaApp --catalogue >/tmp/catalogue
 runuser -u ms43 -- /usr/bin/prlimit --sigpending=1: -- /opt/ms43-compat/usr/bin/qemu-x86_64 -version
 test -r /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service
-python3 -c 'import json;c=json.load(open("/tmp/catalogue"));assert c["variants"]==["ms43x"] and len(c["channels"])==96'
+python3 - <<'PY'
+import json
+c = json.load(open("/tmp/catalogue"))
+assert c["variants"] == ["ms43x"] and len(c["channels"]) == 96
+assert c["baseMapCount"] == 124 and [m["Index"] for m in c["overlayMaps"]] == list(range(143))
+PY
 systemd-analyze verify ms43.service ms43-provision.service bluetooth.service ms43-login.service ms43-ssh.socket ms43-ssh@.service ms43-board.service ms43-wifi.service ms43-wifi-ssh.socket ms43-wifi-ssh@.service
 dpkg-query -W -f='${binary:Package}\t${Version}\n' >/usr/share/ms43-packages.tsv
 rm -f /var/log/{wtmp,btmp,lastlog,dpkg.log,alternatives.log} /var/log/apt/*.log /var/log/apt/*.xz

@@ -13,6 +13,6 @@ Start with the exact commit you intend to share. Record its full hash and the te
 ## Before sharing a binary build
 
 1. Build from the reviewed commit using [the build guide](BUILD.md). Keep signing keys private. Verify signatures and checksums, test both installers on disposable media and exercise update confirmation and rollback. Record the [test scope](VERIFICATION.md) including skipped checks.
-2. Check both ZIPs for matching source, notices and licences. Resolve any upstream distribution questions, including the Tuner overlay catalogue described in the [notices](../notices/THIRD_PARTY.md). Arrange the corresponding sources and any required installation information for the exact versions shipped. A package list alone is insufficient.
+2. Check both ZIPs for matching source, notices and licences. [Regenerate the overlay catalogue](BUILD.md#live-overlay-catalogue) from the bundled table, check its digest against `image.json` and compare the rebuilt Tuner DLLs with the signed package. Arrange the corresponding sources and any required installation information for the exact versions shipped. A package list alone is insufficient.
 3. Check that the OS image is blank and the APK contains the expected offline assets. Exclude the official Flasher executable and activation data, personal ECU files, Wi-Fi profiles, device identities, logs and private signing material.
 4. Publish only the intended build files, matching checksums, applicable sources and release notes. Include the bench-only warning, known limitations, minimum SD-Card size and recovery steps.

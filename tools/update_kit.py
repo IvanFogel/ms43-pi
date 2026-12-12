@@ -48,11 +48,14 @@ def components(kit):
     meta = json.loads(files["image.json"])
     revision = meta["sourceRevision"]
     if (not re.fullmatch("[a-f0-9]{40}", revision)
+            or not re.fullmatch("[a-f0-9]{40}", meta.get("overlayRevision", ""))
+            or not re.fullmatch("[a-f0-9]{64}", meta.get("overlayCatalogueSha256", ""))
             or digest(files["MS43-Pi.ms43"]) != meta["updateSha256"]
             or digest(files["MS43-Pi.apk"]) != meta["apkSha256"]):
         raise ValueError("The package, APK and manifest must belong to the same build")
     files["image.json"] = (json.dumps({k: meta[k] for k in (
-        "sourceRevision", "tunerRevision", "apkSha256", "updateSha256")}, indent=2) + "\n").encode()
+        "sourceRevision", "tunerRevision", "overlayRevision", "overlayCatalogueSha256",
+        "apkSha256", "updateSha256")}, indent=2) + "\n").encode()
     original = files["README.md"].decode()
     if "## Update the Pi over Ethernet or Wi-Fi" not in original or "### Default SSH login" not in original:
         raise ValueError("Missing Ethernet update instructions")

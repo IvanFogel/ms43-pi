@@ -27,9 +27,25 @@ dotnet restore src/MS43Logger.AvaloniaApp --locked-mode
 dotnet publish src/MS43Logger.AvaloniaApp -c Release -r linux-arm64 --self-contained true --no-restore -p:DebugType=None -p:ContinuousIntegrationBuild=true "-p:PathMap=$PWD=/src" -o publish
 ```
 
-The Tuner projects use a fixed informational version so .NET cannot append the surrounding Git checkout's revision. A separate build from the exported source reproduced both the core and desktop DLLs byte for byte. The kit records its integration and upstream revisions in `image.json`.
+The Tuner projects use a fixed informational version so .NET cannot append the surrounding Git checkout's revision. A separate build from the exported source reproduced both the core and desktop DLLs byte for byte. The kit records its integration, Tuner and overlay revisions in `image.json`.
 
 Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript and channel catalogue in the APK. No CDN is required. The signing helper creates or reuses a development-only identity under the current user's private XDG state directory, outside the project. It checks the signature, alignment and absence of INTERNET in the installed permissions. Keep the signing directory private. Keeping the same key allows an APK update over a previous build. A production signing identity is outside this kit.
+
+### Live overlay catalogue
+
+The Tuner build selects the MS43X001 ADX and the two JSON files named in [Tuner’s notice](https://github.com/raph559/MS43_TUNER/blob/6152f7c83fd85b20de7371f29c10a096292617c9/NOTICE.md#what-the-gpl-covers). It generates a separate `definitions/ms43pi_overlay.json` from the [V10.4 byte map table](https://github.com/raph559/MS43X001_CUSTOM/blob/9f4f593e051a1f7ce1429203f2ce71dc1026f25b/overlay/src/live_overlay_v10.asm#L2464-L2589). See the [credits and changes](../notices/TUNER_CHANGES.md#live-overlay-map-source).
+
+Both source archives contain the same table excerpt and Python generator. From the root of the extracted `sources/ms43-tuner-pi.tar.gz`, verify the export offline with Python 3 and standard Linux tools.
+
+```sh
+python3 tools/overlay.py > regenerated.json
+cmp regenerated.json definitions/ms43pi_overlay.json
+sha256sum regenerated.json
+```
+
+Compare the digest with `overlayCatalogueSha256` in the kit’s `image.json`. To regenerate the build input, move the verified file to `definitions/ms43pi_overlay.json` before the .NET build above. No ECU dump, XDF, assembler or network access is needed for generation.
+
+The generator verifies the excerpt’s SHA-256 and converts its 16 KiB page numbers and offsets into byte addresses. The result contains 124 entries in firmware order. Tuner supplies its own aliases for IDs 0–4 and adds IDs 124–142, including reserved ID 139. The native regression test compares every field across all 143 runtime entries. The ARM64 image builder checks the map count and order alongside the separate 96-channel logging definition.
 
 ## SD-Card image
 

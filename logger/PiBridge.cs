@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using MS43Logger.Core;
+using MS43Logger.Core.LiveTuning;
 
 namespace MS43Logger.AvaloniaApp;
 
@@ -56,7 +57,8 @@ internal static class PiBridge
         var def = BundledDefinitions.Load("ms43x");
         Console.WriteLine(JsonSerializer.Serialize(new {
             variants = BundledDefinitions.Variants, channels = def.Values.Select(x => x.Id),
-            sha256 = BundledDefinitions.Sha256("ms43x")
+            sha256 = BundledDefinitions.Sha256("ms43x"),
+            baseMapCount = OverlayCatalogue.BaseMaps.Count, overlayMaps = OverlayCatalogue.Maps
         }));
         return 0;
     }

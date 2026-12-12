@@ -15,7 +15,8 @@ import zipfile
 
 from assets import SHA as NOVNC_SHA
 from credits import ALL_NOTICES, ANDROID_NOTICES, KIT_GUIDES, PI_NOTICES, copy_notices as copy_project_notices
-from tuner import REV as TUNER_REV
+import overlay
+from tuner import DEFINITIONS, REV as TUNER_REV
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
@@ -153,6 +154,17 @@ def image_manifest(raw, xz):
     return {"size": raw.stat().st_size, "rawSha256": raw_hash, "sha256": sha(xz)}
 
 
+def check_tuner_export(tree):
+    definitions = tree / "definitions"
+    if {p.name for p in definitions.iterdir()} != {*DEFINITIONS, overlay.NAME}:
+        raise ValueError("Unexpected Tuner definitions. Rebuild with tools/tuner.py.")
+    for source in overlay.SOURCES:
+        if (tree / source).read_bytes() != (ROOT / source).read_bytes():
+            raise ValueError(f"Stale overlay source: {source}")
+    if (definitions / overlay.NAME).read_bytes() != overlay.generate():
+        raise ValueError("Stale generated overlay catalogue")
+
+
 def pack_sources(root, commit):
     sources = root / "sources"
     sources.mkdir()
@@ -162,8 +174,11 @@ def pack_sources(root, commit):
     tree = BUILD / "tuner-source"
     if output("git", "-C", BUILD / "tuner", "rev-parse", "HEAD") != TUNER_REV:
         raise ValueError("Unexpected upstream Tuner version")
+    check_tuner_export(tree)
     allowed = set(output("git", "-C", BUILD / "tuner", "ls-tree", "-r", "--name-only",
-                         TUNER_REV, "src", "LICENSE", "NOTICE.md", "definitions").splitlines())
+                         TUNER_REV, "src", "LICENSE", "NOTICE.md").splitlines())
+    allowed.update("definitions/" + name for name in (*DEFINITIONS, overlay.NAME))
+    allowed.update(overlay.SOURCES)
     allowed.update({"TUNER_CHANGES.md", "src/Directory.Build.props", "src/MS43Logger.AvaloniaApp/PiBridge.cs",
                     "src/MS43Logger.AvaloniaApp/packages.lock.json", "src/MS43Logger.Core/packages.lock.json"})
     with tarfile.open(sources / "ms43-tuner-pi.tar.gz", "w:gz") as archive:
@@ -260,8 +275,9 @@ def assemble(root, commit):
     check_empty_data(raw, partitions[2])
     check_os(raw, partitions, notices)
     manifest = image_manifest(raw, xz)
-    manifest.update({"sourceRevision": commit, "tunerRevision": TUNER_REV, "apkSha256": sha(apk),
-                     "updateSha256": sha(package)})
+    manifest.update({"sourceRevision": commit, "tunerRevision": TUNER_REV, "overlayRevision": overlay.REV,
+                     "overlayCatalogueSha256": hashlib.sha256(overlay.generate()).hexdigest(),
+                     "apkSha256": sha(apk), "updateSha256": sha(package)})
     (root / "image.json").write_text(json.dumps(manifest, indent=2) + "\n")
     shutil.copyfile(xz, root / xz.name)
     if sha(root / xz.name) != manifest["sha256"]:

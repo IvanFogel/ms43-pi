@@ -2,6 +2,7 @@
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 *.sh text eol=lf
+logger/overlay_v10.inc text eol=lf
 gradlew text eol=lf
 image/guest/init text eol=lf
 image/system/grow-data text eol=lf
