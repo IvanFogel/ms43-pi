@@ -7,7 +7,7 @@ This is a development build. The checks below separate emulation from physical o
 | Area | Evidence | Remaining test |
 | --- | --- | --- |
 | Image and sizes | The Pi kernel booted in QEMU using the 3B+ device tree. The 1,604 MiB image has a 512 MiB FAT boot partition, an 828 MiB SquashFS system, 256 MiB data and an 8 MiB start gap. A 1,792 MiB fixed layout yielded 444 MiB data. Automatic expansion on an 8 GiB virtual card yielded 6,844 MiB. | More physical cards and repeated cold starts. |
-| Persistence | Reboot retained the per-card identity, test bond and Flasher data, lost the test file written to the RAM overlay, and returned the expected partition sizes. The unprivileged service synchronized the emulated clock. Both shutdown cycles reached unmount and power-off. | Repeat on a physical card. |
+| Persistence | Reboot retained the per-card identity, test bond and Flasher data, lost the test file written to the RAM overlay, and returned the expected partition sizes. The unprivileged service synchronized the emulated clock. Both shutdown cycles reached unmount and power-off. | The physical restart checks below cover identity, bond and SSH persistence. Repeat with a valid Pi licence. |
 | Linux installer | Imager 2.0.12 on clean Debian 13 in a VM wrote and verified a 1,792 MiB personalized image to a virtual removable USB disk. An independent comparison checked all 1,879,048,192 bytes. The installer excluded a write-protected card in a physical reader. Once unlocked, the physical card received the SSH-enabled 1,604 MiB automatic layout with Flasher. Imager verified the write and a separate uncached read matched all 1,681,915,904 image bytes. | Repeat the complete installation on a clean physical Linux host. |
 | Wired maintenance | Two boots of a disposable Pi image with emulated Ethernet passed DHCP, host key pinning, password login and a password change through `passwd`. The new password, home file and Ed25519 host key persisted across the reboot. There was no default route. | Additional hardware and LANs. |
 | Windows installer | PowerShell parsed both scripts and produced the expected disk inventory with fixture Storage and CIM cmdlets. The launcher used Windows x64 Python 3.13.12 under Wine. A Windows fixture checked the target, command arguments, full 1,792 MiB file and SHA-256 without opening any disk. The minimum-size dry run also passed. | Clean Windows installation, real Storage cmdlets and Imager verification. |
@@ -33,11 +33,25 @@ The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tes
 - **Files** — Synthetic 64 KiB and 512 KiB BINs and an XDF uploaded from Android matched the Pi's SHA-256 values. After deleting the emulator inputs we downloaded all three through the Android picker. All hashes matched. The 512 KiB download took about 11.5 seconds.
 - **Offline recording** — The real 430069 unit supplied no valid MS43X001 samples at any tested CPU limit. Separately, with the emulator app stopped and its Bluetooth off, a private pseudo-terminal on the physical Pi supplied synthetic MS43X001 responses to the installed ARM logger. The test process could not see USB devices. The CSV had 524 data rows, 100 columns and 100,780 ms of elapsed time. The 160,922-byte file downloaded through the app matched SHA-256 `139e99af51e7116c494d132d3630a949347ef6612ce1e464ab03458a696a2a9d`. The test files were removed from the Pi.
 
+### Physical Ethernet deployment of `83d23bd`
+
+We installed the update over the wired connection on the original `77369a2` card. The one-time migration saved and verified the previous boot configuration, installed the update loader and returned the boot partition to read-only mode. The OpenSSH client transferred the signed 740,455-byte package. The Pi accepted SHA-256 `c42553d34f37d3291288807ce64004d528d3718c5a302eb3cb6785f6dc26b665`.
+
+| Check | Result |
+|---|---|
+| Trial | A new boot ID, the original SSH host key and the same Bluetooth bond. The APK showed the running revision and trial warning. Confirming over SSH cleared the warning on the open Settings screen. |
+| Confirmation | A second distinct boot ID and the same active revision. No trial or pending update. All 14 running files matched the signed contents after each restart. The underlying OS remained on its original read-only image. |
+| User data | Checksums matched for card identity, SSH, Bluetooth bond, settings, logs, activation folder, files, saved reads and Flasher data. The log, calibration and licence folders were empty for this test. Valid licence persistence is still outstanding. |
+| Supply | The kernel reported low voltage during both starts. The power helper automatically limited the CPU to 900 MHz. The final normalisation events were about 65 and 58 seconds into the respective boots. The second boot had eight low readings among 120 half-second samples taken as SSH returned. This does not qualify vehicle power. |
+| Standalone logger | With the Android emulator stopped and its Bluetooth off, the isolated ARM test produced 525 complete rows in 100,687 ms from simulated MS43X001 data. All 96 channels were present. None of the 219 half-second voltage samples taken alongside it showed an alarm. The process had a private device namespace and the test data was discarded. |
+
+The original and new blank images both passed the separate five-boot virtual update test, including reversion of an unconfirmed trial. The released kit passed two clean Debian virtual imaging runs with and without Flasher. The minimum, 1,792 MiB, automatic and whole-card layouts each passed repeat boots. The last two used virtual disks matching the two physical cards' reported capacities of 7,948,206,080 and 125,829,120,000 bytes.
+
 ## Reproduce the checks
 
 See [build instructions](BUILD.md) for the unit, decoder, APK and boot commands. The tests inject a disposable boot script into a copy of the blank image. QEMU's raspi3b model lacks the onboard Bluetooth controller and watchdog. The harness disables those nodes only in its test device tree. The distributed boot files are unchanged.
 
-The 63 host tests cover installer paths, rejection of a personalized base card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eight Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
+The 65 host tests cover installer paths, rejection of a personalized base card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eight Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
 
 ### Linux imaging
 

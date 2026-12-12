@@ -86,11 +86,14 @@ Radio recovery requires three recent HCI reset timeouts in 20 seconds, the onboa
 
 ```sh
 python3 tools/kit.py
+python3 tools/update_kit.py
 (cd dist && sha256sum -c MS43-Pi-dev.zip.sha256)
 (cd dist/MS43-Pi-dev && sha256sum -c SHA256SUMS)
 dist/MS43-Pi-dev/install-ms43pi.sh --dry-run --size-mib min --no-flasher
 ```
 
 Use a clean Git checkout for packaging. The script checks the image layout and blank seed, APK, embedded components and expanded archive. It archives the current commit, the modified Tuner export, pinned noVNC source, OS package list and component notices. It generates `dist/MS43-Pi-dev/`, the matching ZIP and an external SHA-256. Generated files under `.build/`, `out/` and `dist/` stay out of version control. To work from the kit, extract `sources/ms43-pi.tar.gz` for the source tree. Use the named Git revision in `image.json` when you need the original history.
+
+For an existing installation, `python3 tools/update_kit.py` creates `dist/MS43-Pi-Ethernet-<revision>.zip` and its SHA-256 from the extracted full kit. It checks the release inventory, keeps the signed Pi update, APK, update clients, instructions, notices and sources, and leaves out the SD image. The compact bundle preserves the original application revision even if the current checkout contains later documentation. It can be assembled without the private signing key. Always check the hash of the full kit against a trusted copy before repackaging it.
 
 For isolated emulator and bench procedures see [verification](VERIFICATION.md).
