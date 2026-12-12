@@ -1,5 +1,9 @@
 <Project>
   <PropertyGroup>
     <RuntimeIdentifiers>linux-arm64;linux-x64</RuntimeIdentifiers>
+    <!-- A source archive should produce the same assemblies outside this Git worktree. -->
+    <Deterministic>true</Deterministic>
+    <InformationalVersion>0.2.0-ms43pi</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

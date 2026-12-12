@@ -8,7 +8,7 @@ Use a clean Linux x86-64 checkout with a case-sensitive filesystem and plenty of
 - Bash, Git, curl, a recent GNU coreutils, bsdtar, xz, cpio, kmod, e2fsprogs, squashfs-tools with tar and Zstandard support, QEMU system AArch64 with the virt and raspi3b machines, mtools and the device tree compiler tools.
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) with the 10.0.16 runtime packs. This build used 10.0.405. NuGet lock files cover the Tuner projects. Use the same SDK for the closest match.
 - JDK 17, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME and put its build-tools/35.0.0 directory on PATH. The Gradle wrapper pins 8.11.1, the Android plugin is 8.9.2 and Kotlin is 2.1.10.
-- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg and PowerShell 7. Check the unittest report for skipped integration tests.
+- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg, ImageMagick 7 and PowerShell 7. Check the unittest report for skipped integration tests.
 
 The build fetches pinned upstream software. The appliance itself works offline. Run commands at the root of the checkout. The paths in these instructions are relative to that directory.
 
@@ -16,7 +16,7 @@ The build fetches pinned upstream software. The appliance itself works offline. 
 
 ```sh
 python3 tools/tuner.py --host
-android/gradlew -p android :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+android/gradlew -p android :app:clean :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 bash tools/sign-test.sh
 ```
 
@@ -24,8 +24,10 @@ The Tuner export comes from [v0.2.0](https://github.com/raph559/MS43_TUNER/tree/
 
 ```sh
 dotnet restore src/MS43Logger.AvaloniaApp --locked-mode
-dotnet publish src/MS43Logger.AvaloniaApp -c Release -r linux-arm64 --self-contained true --no-restore -p:DebugType=None -o publish
+dotnet publish src/MS43Logger.AvaloniaApp -c Release -r linux-arm64 --self-contained true --no-restore -p:DebugType=None -p:ContinuousIntegrationBuild=true "-p:PathMap=$PWD=/src" -o publish
 ```
+
+The Tuner projects use a fixed informational version so .NET cannot append the surrounding Git checkout's revision. A separate build from the exported source reproduced both the core and desktop DLLs byte for byte. The kit records its integration and upstream revisions in `image.json`.
 
 Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript and channel catalogue in the APK. No CDN is required. The signing helper creates or reuses a development-only identity under the current user's private XDG state directory, outside the project. It checks the signature, alignment and absence of INTERNET in the installed permissions. Keep the signing directory private. Keeping the same key allows an APK update over a previous build. A production signing identity is outside this kit.
 
@@ -46,7 +48,7 @@ python3 tools/boot_test.py --size-mib 1792
 3. The install stage copies the intermediate, exports the private compatibility libraries and installs the service, Tuner, storage rules and Bluetooth configuration. It smoke-tests the service user, supports a single logging definition and checks the units. The guest exports the filesystem to a private virtual device. SquashFS stores the OS. The Pi mounts boot read-only and overlays the OS with RAM. Writable data lives on the third partition. For changes confined to the final layer, run `python3 image/build.py install`.
 4. The resulting `out/ms43pi.img` contains an empty 36 MiB boot reservation and a placeholder machine identity. Do not copy this image directly to a card. The installer supplies a unique machine ID, Bluetooth name and 128-bit secret. It can put the separately obtained official Flasher package into the reservation. First boot checks the hashes before extracting it into the data partition. The executable runs with a local QEMU user-mode interpreter and a private library prefix. The OS has no global foreign-architecture handler.
 
-The recipe fixes inputs and layout. Filesystem identifiers, build timestamps, signatures and compression can differ across builds. The checksums describe a particular output. Rebuild and retest after changes. Each prepared card deliberately has its own hash.
+The recipe fixes inputs and layout. Filesystem identifiers, build timestamps, signatures and compression can differ across builds. The checksums describe a particular output. Rebuild and retest after changes. Each prepared card deliberately has its own hash. For an APK rebuild from the source archive, put the bundled noVNC tarball at `.build/novnc.tgz` and use the same toolchain and signing identity. Use a clean build to avoid incremental DEX differences.
 
 ## Package the kit
 

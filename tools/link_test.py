@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pair an isolated Android AVD with a disposable ARM board and synthetic samples."""
 import argparse
+from contextlib import redirect_stdout
 import io
 import os
 from pathlib import Path
@@ -12,7 +13,47 @@ import tempfile
 import time
 
 from boot_test import ROOT, prepare, virtual_board
+from install import pairing_screen
 from seed import BootVolume, unpack
+
+
+def camera_fixture(work, seed):
+    """Render the installer's actual terminal output for a disposable AVD's imagefile camera."""
+    data = io.StringIO()
+    with redirect_stdout(data):
+        pairing_screen(seed, False)
+    lines = [line for line in data.getvalue().splitlines() if line.startswith("\x1b[")]
+    rows = [bytes(0 if col == "40" else 255 for col in re.findall(r"\x1b\[(40|107)m", row)
+                  for _ in range(5)) for row in lines]
+    width = 5 * len(rows)
+    picture = f"P5\n{width} {width}\n255\n".encode() + b"".join(row * 5 for row in rows)
+    frame = work / "pairing.png"
+    # The API 35 AVD rotates and crops the left square of its 1280x720 back camera.
+    sp.run(["magick", "pgm:-", "-gravity", "center", "-background", "white",
+            "-extent", "720x720", "-gravity", "west", "-extent", "1280x720",
+            "PNG24:" + str(frame)], input=picture, check=True)
+    print("Start the test AVD with -camera-back imagefile:" + str(frame), flush=True)
+
+
+def connect_radio(sim, avd):
+    deadline = time.monotonic() + (300 if avd else 0)
+    while True:
+        try:
+            match = re.search(r"^hci[.]port=(\d+)$", sim.read_text(), re.M)
+            if not match:
+                raise ValueError("Missing emulator HCI port")
+            # First let the AVD attach its own controller. Connecting the
+            # simulated Pi before Android can leave BlueZ without an address.
+            if avd:
+                status = sp.run(["adb", "-s", avd, "shell", "getprop", "sys.boot_completed"],
+                                capture_output=True, timeout=10)
+                if status.returncode or status.stdout.strip() != b"1":
+                    raise ValueError("Waiting for the test AVD to boot")
+            return socket.create_connection(("127.0.0.1", int(match[1])), timeout=10)
+        except (OSError, ValueError, sp.TimeoutExpired):
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
 
 
 def cycle(work, cmdline, radio, number):
@@ -67,9 +108,12 @@ def main():
     parser.add_argument("--size-mib", default="auto")
     parser.add_argument("--cycles", type=int, choices=(1, 2), default=2)
     parser.add_argument("--show-code", action="store_true", help="Display the temporary AVD pairing code on a private terminal")
+    parser.add_argument("--camera-fixture", metavar="EMULATOR",
+                        help="Create a temporary QR camera frame, then wait for e.g. emulator-5580")
     args = parser.parse_args()
+    if args.camera_fixture and not re.fullmatch(r"emulator-[0-9]{1,5}", args.camera_fixture):
+        parser.error("The QR camera test requires an emulator serial")
     sim = Path(os.environ["XDG_RUNTIME_DIR"]) / "netsim.ini"
-    port = int(re.search(r"^hci[.]port=(\d+)$", sim.read_text(), re.M)[1])
     package = args.flasher_deb.read_bytes() if args.flasher_deb else b""
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="link-", dir=ROOT / ".build") as directory:
@@ -83,7 +127,9 @@ def main():
             if not os.isatty(1):
                 raise ValueError("Use a private terminal for the pairing code")
             print("Temporary code", seed["code"], flush=True)
-        with socket.create_connection(("127.0.0.1", port), timeout=10) as radio:
+        if args.camera_fixture:
+            camera_fixture(work, seed)
+        with connect_radio(sim, args.camera_fixture) as radio:
             for number in range(1, args.cycles + 1):
                 cycle(work, cmdline, radio, number)
 

@@ -72,7 +72,9 @@ The installer calculates the lower and upper limits from the actual image and de
 
 The logger starts without the phone when a compatible ECU responds. Elapsed time is monotonic. The CSV marks clock sync separately so offline data recorded before the phone set the clock stays identifiable. Storage warnings begin below 10% or 96 MiB free, whichever is larger. Recording pauses below 64 MiB. Old drives stay on the card. Back up the data before maintenance.
 
-Opening a desktop hands it exclusive control of USB. In Tuner, logging resumes when Tuner receives samples. Flasher suspends logging. Use the viewer toolbar for landscape, zoom, touch and keyboard. Leaving the viewer or losing Bluetooth leaves the desktop running. To release USB, finish any operation and close the program **inside the desktop**. The standalone logger resumes. Use **Settings → Shut down Pi** before disconnecting power.
+Opening a desktop hands it exclusive control of USB. In Tuner, the appliance records incoming samples independently of Tuner’s own **Start log** control. Look for **Recording** in the Android app and confirm the current drive under **Logs**. Flasher suspends logging.
+
+Use the viewer toolbar for landscape, zoom, touch and keyboard. When zoomed, drag with **Pan on** and switch to **Pan off** to tap controls. Leaving the viewer or losing Bluetooth leaves the desktop running. To release USB, finish any operation and close the program **inside the desktop**. The standalone logger resumes. Use **Settings → Shut down Pi** before disconnecting power.
 
 ## Activate MS4X Flasher
 

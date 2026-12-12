@@ -47,14 +47,17 @@ def verify(work, expected_package):
         metadata, package = unpack(io.BytesIO(BootVolume(media).read(b"MS43    DAT")))
         if package != expected_package:
             raise ValueError("Unexpected optional package")
-        pair = {key: metadata[key] for key in ("name", "machine", "code")}
+        # Preserve the installer's JSON field order for a byte-for-byte reconstruction.
+        pair = {key: value for key, value in metadata.items() if key in {"name", "code", "machine"}}
         BootVolume(output).provision(pair, package)
         set_capacity(output, SIZE >> 20)
         output.seek(0)
         media.seek(0)
         while chunk := output.read(4 << 20):
-            if chunk != media.read(len(chunk)):
-                raise ValueError(f"Data mismatch before byte {output.tell()}")
+            actual = media.read(len(chunk))
+            if actual != chunk:
+                delta = next((i for i, (a, b) in enumerate(zip(chunk, actual)) if a != b), len(actual))
+                raise ValueError(f"Data mismatch at offset {output.tell() - len(chunk) + delta}")
         if media.tell() != SIZE:
             raise ValueError("Truncated write")
         print(f"Imager verified in Debian 13. All {SIZE:,} written bytes match.")

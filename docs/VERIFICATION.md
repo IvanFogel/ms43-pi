@@ -9,7 +9,7 @@ This is a development build. The checks below separate emulation from physical o
 | Image and sizes | The Pi kernel booted in QEMU using the 3B+ device tree. The 1,604 MiB image has a 512 MiB FAT boot partition, an 828 MiB SquashFS system, 256 MiB data and an 8 MiB start gap. A 1,792 MiB fixed layout yielded 444 MiB data. Automatic expansion on an 8 GiB virtual card yielded 6,844 MiB. | Actual Pi 3B+ boot, power and SD timing. |
 | Persistence | Reboot retained the per-card identity, test bond and Flasher data, lost the test file written to the RAM overlay, and returned the expected partition sizes. The unprivileged service synchronized the emulated clock. Both shutdown cycles reached unmount and power-off. | Repeat on a physical card. |
 | Linux installer | The actual Imager 2.0.12 CLI on a clean Debian 13 virtual machine wrote and verified a 1,792 MiB personalized image to a virtual removable USB disk. The independent comparison reconstructs the image and checks all 1,879,048,192 bytes. | Test a readable physical card. |
-| Windows installer | PowerShell parsed both scripts and produced the expected disk inventory with fixture Storage and CIM cmdlets. Windows x64 Python 3.13.12 ran under Wine with a fixture inventory. The underlying Windows disk and Imager operations require a separate native test. | Clean Windows installation, real Storage cmdlets and Imager verification. |
+| Windows installer | PowerShell parsed both scripts and produced the expected disk inventory with fixture Storage and CIM cmdlets. The launcher used Windows x64 Python 3.13.12 under Wine. A Windows fixture checked the target, command arguments, full 1,792 MiB file and SHA-256 without opening any disk. The minimum-size dry run also passed. | Clean Windows installation, real Storage cmdlets and Imager verification. |
 | Android and offline link | The signed APK installed in an Android 15 emulator. With Wi-Fi and data disabled, it paired through Bluetooth Classic with camera denied and the manual code. It automatically reconnected after the virtual Pi power cycle. No Android INTERNET permission and no IP listeners in the boot test. | A physical phone, the Pi's onboard Bluetooth and radio range. |
 | Logging | The actual Tuner decoder and a simulated USB serial adapter supplied 96 MS43X001 channels. With Bluetooth disabled and the entire Android emulator suspended for 95 seconds, the same CSV gained 835 rows. The phone then resumed and reconnected. | Long recording on a compatible MS43X001 ECU with the phone powered off. |
 | Transfers | The active CSV download contained 1,593 samples plus the header, 100 columns and 489,268 bytes. The saved document and the matching Pi snapshot had SHA-256 `6f07c088998172285e820f823bd391307fe4ede6a99cbf26671e45f485bf07b0`. Synthetic 64 KiB and 512 KiB BINs and an XDF were uploaded, removed from the Android downloads folder and downloaded again through the signed APK. All three SHA-256 values matched. | Repeat with an actual phone and the intended document provider. |
@@ -22,6 +22,8 @@ A test run with multithreaded CPU emulation stopped in early Linux startup, befo
 ## Reproduce the checks
 
 See [build instructions](BUILD.md) for the unit, decoder, APK and boot commands. The tests inject a disposable boot script into a copy of the blank image. QEMU's raspi3b model lacks the onboard Bluetooth controller and watchdog. The harness disables those nodes only in its test device tree. The distributed boot files are unchanged.
+
+The host suite passed 37 tests including rejection of a personalized base card and a mismatch at the very last written byte. Six Android unit tests passed. Three clean Android builds using the same development signing key produced identical APKs. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
 
 ### Linux imaging
 
@@ -44,6 +46,18 @@ python3 tools/link_test.py --size-mib 1792 --flasher-deb /path/to/ms4x-flasher_1
 The test bridges only the simulated radio to BlueZ. A separate synthetic serial fixture supplies MS43X001 responses. No physical adapter is accessible to the guest. The log shows CSV counts, active sessions, bond counts and desktop state. Use the temporary name and code to pair. Check Dashboard, download a CSV, upload synthetic BIN/XDF files, open Tuner, interrupt Bluetooth and resume the same desktop. Close the program in its desktop. For activation testing, use a throwaway invalid fixture. Do not reuse a licence from another machine.
 
 Use Settings to shut down the Pi. The test starts the same virtual card again and keeps the simulated Bluetooth controller. Confirm automatic reconnection and retention of the imported state. Reopen Flasher, identify the simulated unit and check that the invalid licence cannot lead to Activated. Shut down the Pi again to end the test. The test card and code are discarded.
+
+### Optional camera check
+
+The scanner was tested separately with the camera denied, with an image-file camera and after revoking the grant. Manual entry and QR scanning both authenticated with no Android default network. On Android 15 the camera operation ended when the scanner returned to Settings. The dashboard reconnected with CAMERA revoked.
+
+To repeat with Android Emulator 37.3.10, use an isolated runtime directory and ADB server shared between two terminals. Use a disposable API 35 AVD with a 90-degree rear camera, no front camera and ADB on PATH. Start the following command first. It converts the actual terminal QR into a temporary test frame using ImageMagick and waits up to five minutes for the named emulator.
+
+```sh
+python3 tools/link_test.py --cycles 1 --camera-fixture emulator-5580 --size-mib min
+```
+
+In the other terminal, start the AVD with `-port 5580 -no-snapshot` and the printed `-camera-back imagefile:…` option. Install the APK and pair in Android Bluetooth settings. Use **Scan pairing QR**, allow camera access on the emulator, check the matched Bluetooth name and connect. No webcam is used. Revoke CAMERA and reopen the dashboard. Use Settings to shut down the test Pi before stopping the AVD.
 
 ## Physical acceptance before release
 
