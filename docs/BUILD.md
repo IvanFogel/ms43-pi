@@ -1,0 +1,62 @@
+# Building MS43 Pi
+
+Use a clean Linux x86-64 checkout with a case-sensitive filesystem and plenty of temporary space. Budget roughly 30 GiB for a full build and more for simultaneous emulators. All card construction takes place in regular files as an unprivileged user. No loop devices, host mounting, root access, ECU or card reader are needed. Never run the scripts inside `image/guest` or `image/system` directly on a workstation.
+
+## Build tools
+
+- Python 3.12+ with cryptography, dbus-python and PyGObject for the appliance and tests. The distributed installer itself needs only Python 3.11+ with its standard library.
+- Bash, Git, curl, a recent GNU coreutils, bsdtar, xz, cpio, kmod, e2fsprogs, squashfs-tools with tar and Zstandard support, QEMU system AArch64 with the virt and raspi3b machines, mtools and the device tree compiler tools.
+- [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) with the 10.0.16 runtime packs. This build used 10.0.405. NuGet lock files cover the Tuner projects. Use the same SDK for the closest match.
+- JDK 17, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME and put its build-tools/35.0.0 directory on PATH. The Gradle wrapper pins 8.11.1, the Android plugin is 8.9.2 and Kotlin is 2.1.10.
+- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg and PowerShell 7. Check the unittest report for skipped integration tests.
+
+The build fetches pinned upstream software. The appliance itself works offline. Run commands at the root of the checkout. The paths in these instructions are relative to that directory.
+
+## Tuner and Android
+
+```sh
+python3 tools/tuner.py --host
+android/gradlew -p android :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+bash tools/sign-test.sh
+```
+
+The Tuner export comes from [v0.2.0](https://github.com/raph559/MS43_TUNER/tree/6152f7c83fd85b20de7371f29c10a096292617c9). The script checks the exact commit, exports a clean tree and applies the changes in `tools/tuner.py` and `logger/`. It verifies the 96-channel catalogue, removes the three other ADX entries, adds the standalone recorder and desktop bridge and uses monotonic serial timeouts. The main output is `.build/publish` for ARM64. The optional native output in `.build/host` lets the tests use the real serial decoder with a synthetic pseudo-terminal. The kit includes the modified Tuner source, lock files and ADX. To rebuild that export directly from its root, run the following.
+
+```sh
+dotnet restore src/MS43Logger.AvaloniaApp --locked-mode
+dotnet publish src/MS43Logger.AvaloniaApp -c Release -r linux-arm64 --self-contained true --no-restore -p:DebugType=None -o publish
+```
+
+Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript and channel catalogue in the APK. No CDN is required. The signing helper creates or reuses a development-only identity under the current user's private XDG state directory, outside the project. It checks the signature, alignment and absence of INTERNET in the installed permissions. Keep the signing directory private. Keeping the same key allows an APK update over a previous build. A production signing identity is outside this kit.
+
+## Card image
+
+```sh
+python3 image/fetch.py
+python3 image/build.py all
+PYTHONPATH="$PWD/pi" python3 -m unittest discover -s tests -v
+pwsh -NoLogo -NoProfile -NonInteractive -File tests/test_windows.ps1
+python3 tools/boot_test.py --size-mib min
+python3 tools/boot_test.py --size-mib auto --flasher-deb /absolute/path/to/ms4x-flasher_1.6.1_amd64.deb
+python3 tools/boot_test.py --size-mib 1792
+```
+
+1. The input list in `image/fetch.py` pins the [2026-12-11 Raspberry Pi OS Lite 64-bit image](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-11/), its expanded SHA-256, a temporary builder kernel and BusyBox. The two lock files in `image/` pin the Debian packages by URL and SHA-256. A changed input causes a hard failure. Keep the verified cache if mirrors retire a version.
+2. The packages stage expands the base OS in a private file, creates an empty data partition, installs the locked packages in an ARM guest with no NIC and rebuilds initramfs for the Pi kernel. The reusable intermediate is `.build/packages.img`. Changing the base, dependencies or packages stage requires rebuilding it.
+3. The install stage copies the intermediate, exports the private compatibility libraries and installs the service, Tuner, storage rules and Bluetooth configuration. It smoke-tests the service user, supports a single logging definition and checks the units. The guest exports the filesystem to a private virtual device. SquashFS stores the OS. The Pi mounts boot read-only and overlays the OS with RAM. Writable data lives on the third partition. For changes confined to the final layer, run `python3 image/build.py install`.
+4. The resulting `out/ms43pi.img` contains an empty 36 MiB boot reservation and a placeholder machine identity. Do not copy this image directly to a card. The installer supplies a unique machine ID, Bluetooth name and 128-bit secret. It can put the separately obtained official Flasher package into the reservation. First boot checks the hashes before extracting it into the data partition. The executable runs with a local QEMU user-mode interpreter and a private library prefix. The OS has no global foreign-architecture handler.
+
+The recipe fixes inputs and layout. Filesystem identifiers, build timestamps, signatures and compression can differ across builds. The checksums describe a particular output. Rebuild and retest after changes. Each prepared card deliberately has its own hash.
+
+## Package the kit
+
+```sh
+python3 tools/kit.py
+(cd dist && sha256sum -c MS43-Pi-dev.zip.sha256)
+(cd dist/MS43-Pi-dev && sha256sum -c SHA256SUMS)
+dist/MS43-Pi-dev/install-ms43pi.sh --dry-run --size-mib min --no-flasher
+```
+
+Use a clean Git checkout for packaging. The script checks the image layout and blank seed, APK, embedded components and expanded archive. It archives the current commit, the modified Tuner export, pinned noVNC source, OS package list and component notices. It generates `dist/MS43-Pi-dev/`, the matching ZIP and an external SHA-256. Generated files under `.build/`, `out/` and `dist/` stay out of version control. To work from the kit, extract `sources/ms43-pi.tar.gz` for the source tree. Use the named Git revision in `image.json` when you need the original history.
+
+For isolated emulator and bench procedures see [verification](VERIFICATION.md).

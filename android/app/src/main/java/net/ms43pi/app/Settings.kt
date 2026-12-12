@@ -1,5 +1,6 @@
 package net.ms43pi.app
 
+import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -53,6 +54,15 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
             }.onFailure { garage.notice.value = "This is not an MS43 Pi pairing code." }
         }
     }
+    val scanOptions = remember {
+        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false)
+            .setOrientationLocked(false).setPrompt("Scan your MS43 Pi installer QR")
+    }
+    // ZXing otherwise reports a denied permission as a camera malfunction.
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        if (allowed) scan.launch(scanOptions)
+        else garage.notice.value = "Camera skipped. Enter the installer code below."
+    }
     val eligible = peers.filter { it.name.startsWith("MS43Pi-") || it.address == address }
     LaunchedEffect(peers, qrName) {
         if (selected.isEmpty()) {
@@ -98,9 +108,11 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                         RadioChoice(peer.name, peer.address, selected == peer.address, match) { selected = peer.address }
                     }
                     if (qrName.isNotEmpty()) Detail("Scanned $qrName", if (selected.isEmpty()) Warn else Mint)
-                    Secondary("Scan pairing QR") {
-                        scan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setBeepEnabled(false)
-                            .setOrientationLocked(false).setPrompt("Scan your MS43 Pi installer QR"))
+                    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                        Detail("Camera access is optional. Scan the installer QR on this phone or enter the code below.")
+                        Secondary("Scan pairing QR") {
+                            camera.launch(Manifest.permission.CAMERA)
+                        }
                     }
                     OutlinedTextField(code, {
                         code = it.take(50)

@@ -8,7 +8,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <application android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false"
+    <application android:allowBackup="false" android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false"
         android:label="MS43 Pi" android:icon="@drawable/ic_launcher"
         android:theme="@style/Theme.MS43Pi" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true"

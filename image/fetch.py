@@ -38,14 +38,15 @@ def fetch(item):
     part.replace(target)
 
 
-def packages():
-    for line in (ROOT / "image/packages.lock").read_text().splitlines():
+def packages(group="packages"):
+    directory = "debs" if group == "packages" else group
+    for line in (ROOT / f"image/{group}.lock").read_text().splitlines():
         sha, url = line.split()
-        yield sha, url, "debs/" + url.rsplit("/", 1)[1]
+        yield sha, url, directory + "/" + url.rsplit("/", 1)[1]
 
 
 def main():
-    inputs = TOOLS + list(packages())
+    inputs = TOOLS + list(packages()) + list(packages("compat"))
     with ThreadPoolExecutor(max_workers=5) as pool:
         list(pool.map(fetch, inputs))
     print(f"Verified {len(inputs)} inputs")

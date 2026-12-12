@@ -6,6 +6,14 @@ mountpoint -q /var/lib/ms43
 mountpoint -q /boot/firmware
 cd /mnt
 export DEBIAN_FRONTEND=noninteractive
+# Keep the compatibility interpreter local to Flasher. No system-wide binfmt handlers.
+cp -r /mnt/compat /opt/ms43-compat
+chmod -R a+rX /opt/ms43-compat
+test -x /opt/ms43-compat/usr/bin/qemu-x86_64
+test -f /opt/ms43-compat/amd64/lib64/ld-linux-x86-64.so.2
+for lib in libstdc++6 libgcc-s1; do
+    install -D -m0644 /usr/share/doc/gcc-14-base/copyright "/opt/ms43-compat/amd64/usr/share/doc/$lib/copyright"
+done
 # Remove the stock Connect client, factory login and writable network provisioning.
 if dpkg-query -W rpi-connect-lite >/dev/null 2>&1; then dpkg --purge rpi-connect-lite; fi
 if id pi >/dev/null 2>&1; then userdel -r pi; fi
@@ -51,6 +59,8 @@ ln -s /var/lib/ms43/vendor /opt/ms4x-flasher
 install -m 0644 seed.py system/provision.py /usr/local/lib/ms43/
 install -m 0755 system/grow-data /usr/local/lib/ms43/
 install -m 0644 system/openbox.xml /etc/ms43/
+install -d /etc/xdg/xdg-desktop-portal
+printf '[preferred]\ndefault=gtk\n' >/etc/xdg/xdg-desktop-portal/portals.conf
 install -m 0644 system/policy.rules /etc/polkit-1/rules.d/48-ms43.rules
 install -m 0644 system/*.service /etc/systemd/system/
 install -m 0644 system/bluetooth.conf /etc/systemd/system/bluetooth.service.d/ms43.conf
@@ -66,6 +76,8 @@ ln -s /etc/machine-id /var/lib/dbus/machine-id
 # Smoke-check the installed ARM binaries as the service user, without a controller.
 runuser -u ms43 -- env PYTHONPATH=/opt/ms43 python3 -B -c 'from ms43pi.bluetooth import Radio; from ms43pi.server import Server; from ms43pi.storage import IDS; assert len(IDS)==96'
 runuser -u ms43 -- /opt/ms43-tuner/MS43Logger.AvaloniaApp --catalogue >/tmp/catalogue
+runuser -u ms43 -- /opt/ms43-compat/usr/bin/qemu-x86_64 -version
+test -r /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service
 python3 -c 'import json;c=json.load(open("/tmp/catalogue"));assert c["variants"]==["ms43x"] and len(c["channels"])==96'
 systemd-analyze verify ms43.service ms43-provision.service bluetooth.service
 dpkg-query -W -f='${binary:Package}\t${Version}\n' >/usr/share/ms43-packages.tsv

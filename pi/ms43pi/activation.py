@@ -15,6 +15,29 @@ import time
 from .storage import atomic_json, open_regular, sync_dir
 
 OFFICIAL = "/opt/ms4x-flasher/ms4x-flasher"
+EMULATOR = "/opt/ms43-compat/usr/bin/qemu-x86_64"
+PREFIX = "/opt/ms43-compat/amd64"
+
+
+def launcher(executable):
+    """Keep the bundled x86 interpreter private to the verified Flasher executable."""
+    if str(executable) != OFFICIAL:
+        return [executable]
+    return [EMULATOR, "-L", PREFIX, "-E", f"LD_LIBRARY_PATH={PREFIX}/usr/lib/x86_64-linux-gnu", OFFICIAL]
+
+
+def matches_process(proc, executable):
+    try:
+        if os.path.samefile(proc / "exe", executable):
+            return True
+        if str(executable) != OFFICIAL or not os.path.samefile(proc / "exe", EMULATOR):
+            return False
+        # Do not accept another application running in the same interpreter.
+        return (proc / "cmdline").read_bytes() == b"".join(os.fsencode(arg) + b"\0" for arg in launcher(executable))
+    except OSError:
+        return False
+
+
 # "Successfully loaded the new license" also appears for a bogus file in 1.6.1.
 # An absent/inconclusive message must always leave verification pending.
 POSITIVE = re.compile(r"(?:licen[cs]e (?:is )?(?:valid|verified|activated)|activation successful)[.!]?", re.I)
@@ -40,7 +63,7 @@ def official(user, window, executable):
         return False
     ids = user.res_query_client_ids([{"client": window.id, "mask": res.LocalClientPIDMask}]).ids
     return bool(len(ids) == 1 and len(ids[0].value) == 1 and
-                os.path.samefile(f"/proc/{int(ids[0].value[0])}/exe", executable))
+                matches_process(Path(f"/proc/{int(ids[0].value[0])}"), executable))
 
 
 def clipboard(user, executable):
@@ -155,7 +178,14 @@ def inspect_official(environment, executable, assist=False):
             hardware = clipboard(user, executable)
             if assist and hardware is None and activation_prompt(text):
                 copy_prompt(user, w, pixels.data)
-                hardware = clipboard(user, executable)
+                # The compatibility runtime can take time to publish ownership.
+                # Wait for the official selection without repeating any input.
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    hardware = clipboard(user, executable)
+                    if hardware:
+                        break
+                    time.sleep(.2)
             identified = False
             if (geom.width, geom.height) == (560, 560) and "Partial Read" in text:
                 header = recognize(image.crop((59, 13, 402, 41)), environment, 7)
@@ -253,7 +283,8 @@ class Activation:
                 elif hardware:
                     self.hint = "Hardware ID ready. Return to Flashing to copy it."
                 else:
-                    self.hint = "Tap Identify. Select the activation message, copy it with Ctrl+A and Ctrl+C, then tap Check."
+                    self.hint = ("Tap Identify, then Check when the activation prompt appears. "
+                                 "If needed, select its text with Ctrl+A and Ctrl+C before checking again.")
             except Exception:
                 self.hint = "Use the official Flasher view to check activation."
             finally:

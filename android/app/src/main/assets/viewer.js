@@ -18,6 +18,15 @@ const channel = {
     }
 };
 
+// Some Android WebViews measure a percentage-height document at zero until
+// the first layout or rotation. Use the actual viewport, including IME changes.
+function resizeDesktop() {
+    const height = Math.max(1, window.innerHeight);
+    document.documentElement.style.height = height + 'px';
+    document.getElementById('screen').style.height = height + 'px';
+}
+window.addEventListener('resize', resizeDesktop);
+resizeDesktop();
 const rfb = new RFB(document.getElementById('screen'), channel, {shared: true});
 rfb.scaleViewport = true;
 rfb.compressionLevel = 6;

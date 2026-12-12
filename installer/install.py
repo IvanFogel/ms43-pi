@@ -53,7 +53,7 @@ def linux_candidates(data):
                 and re.fullmatch(r"/dev/(?:sd[a-z]+|mmcblk[0-9]+)", path)
                 and (disk.get("tran") in ("usb", "mmc") or path.startswith("/dev/mmcblk"))
                 and (disk.get("disk-seq") or disk.get("serial") or disk.get("wwn"))):
-            ident = [disk.get(field) for field in ("maj:min", "disk-seq", "serial", "wwn")]
+            ident = [disk.get(field) for field in ("maj:min", "disk-seq", "serial", "wwn", "ptuuid")]
             yield Drive(path, disk.get("model") or "Removable SD", int(disk["size"]), json.dumps(ident))
 
 
@@ -72,7 +72,7 @@ def drives(size):
         command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(HERE / "drives.ps1")]
         parse = windows_candidates
     elif sys.platform.startswith("linux"):
-        columns = "NAME,PATH,TYPE,RM,RO,SIZE,TRAN,SERIAL,MODEL,WWN,MAJ:MIN,MOUNTPOINTS"
+        columns = "NAME,PATH,TYPE,RM,RO,SIZE,TRAN,SERIAL,MODEL,WWN,MAJ:MIN,MOUNTPOINTS,PTUUID"
         command = ["lsblk", "--json", "--bytes", "--output", columns + ",DISK-SEQ"]
         if sp.run(command, capture_output=True).returncode:
             command[-1] = columns
@@ -89,7 +89,7 @@ def package_for(args):
     if args.flasher_deb:
         data = args.flasher_deb.read_bytes()
     else:
-        print("Obtaining the official MS4X Flasher ARM64 package from its publisher.")
+        print("Obtaining the official MS4X Flasher AMD64 package for the Pi’s compatibility runtime.")
         with urllib.request.urlopen(FLASHER_URL, timeout=90) as response:
             data = response.read(36 << 20)
     if hashlib.sha256(data).hexdigest() != FLASHER_SHA:
@@ -207,7 +207,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Verify and personalize a disposable copy only")
     parser.add_argument("--list", action="store_true", help="List eligible removable drives only")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--flasher-deb", type=Path, help="Publisher's 1.6.1 ARM64 deb, for offline preparation")
+    group.add_argument("--flasher-deb", type=Path, help="Publisher's 1.6.1 AMD64 deb, for offline preparation")
     group.add_argument("--no-flasher", action="store_true", help="Prepare without the optional official package")
     args = parser.parse_args()
     if sys.version_info < (3, 11):

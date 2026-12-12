@@ -11,7 +11,7 @@ import sys
 import threading
 import time
 
-from .activation import Activation
+from .activation import Activation, launcher
 from .storage import Recorder, atomic_json
 
 TUNER = "/opt/ms43-tuner/MS43Logger.AvaloniaApp"
@@ -77,10 +77,13 @@ class Engine:
             self.selected = ""
         self.env = dict(os.environ, HOME=str(library.base / "home"), DISPLAY=":43",
                         XAUTHORITY=str(self.run / "Xauthority"), MS43_RUNTIME=str(self.run),
+                        XDG_SESSION_TYPE="x11", XDG_CURRENT_DESKTOP="Openbox",
                         XDG_RUNTIME_DIR=str(self.run), XDG_CONFIG_HOME=str(library.base / "home/.config"),
                         XDG_CACHE_HOME=str(self.run / "cache"), DOTNET_CLI_TELEMETRY_OPTOUT="1")
         self.activation = Activation(library, self.env)
         self.rfb = self.run / "desktop.sock"
+        self.ready_file = self.run / "desktop.ready"
+        self.poll_failed = False
         self.auto_probe = None
 
     def _samples(self, process):
@@ -99,14 +102,19 @@ class Engine:
         path = choice.path if choice else ""
         if mode in DESKTOPS:
             self.rfb.unlink(missing_ok=True)
+            self.ready_file.unlink(missing_ok=True)
+            self.poll_failed = False
             program = self.exe if mode == "tuning" else self.activation.executable
-            args = [sys.executable, "-m", "ms43pi.desktop", program]
+            args = [sys.executable, "-m", "ms43pi.desktop", *launcher(program)]
         else:
             args = [self.exe, "--record", path]
         # Hold a kernel lock until the entire child (including its DS2 disconnect) has exited.
         with (self.run / "adapter.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self.process = self.launch(args, env=dict(self.env, MS43_PORT=path),
+            env = dict(self.env, MS43_PORT=path)
+            if mode == "flashing":
+                env.update(DOTNET_EnableDiagnostics="0", DOTNET_PROCESSOR_COUNT="2")
+            self.process = self.launch(args, env=env,
                                        pass_fds=(lock.fileno(),), cwd=self.lib.dirs["reads"],
                                        stdin=sp.PIPE, stdout=sp.PIPE)
         self.owner = mode
@@ -125,11 +133,13 @@ class Engine:
         if self.reader.is_alive():
             raise ValueError("Waiting for adapter release")
         self.message = "Waiting for ECU" if self.owner == "logger" else "Desktop closed"
+        if self.owner == "logger":
+            self.poll_failed = proc.returncode == 1
         if self.owner in DESKTOPS and proc.returncode:
             self.message = "Desktop exited with code " + str(proc.returncode)
         self.process = self.reader = self.chosen = self.auto_probe = None
         self.owner = "waiting"
-        self.next_try = time.monotonic() + 2
+        self.next_try = time.monotonic() + (8 if self.poll_failed else 2)
 
     def _stop_logger(self):
         self._reap()
@@ -148,7 +158,7 @@ class Engine:
         with self.mutex:
             self._reap()
             if self.owner in DESKTOPS:
-                if self.auto_probe and time.monotonic() > self.auto_probe:
+                if self.auto_probe and self.desktop_ready() and time.monotonic() > self.auto_probe:
                     self.auto_probe = None
                     self.activation.check()
                 return
@@ -157,6 +167,7 @@ class Engine:
             if self.process is not None and choice != self.chosen:
                 self._stop_logger()
             if choice is None:
+                self.poll_failed = False
                 self.message = "Select a USB adapter" if available else "Looking for USB adapter"
             elif self.process is None and time.monotonic() >= self.next_try:
                 self._start("logger", choice)
@@ -177,6 +188,7 @@ class Engine:
             self._stop_logger()
             atomic_json(self.options, {"key": key})
             self.selected = key
+            self.poll_failed = False
             self.next_try = 0
             return {"key": key}
 
@@ -223,12 +235,15 @@ class Engine:
                 self._start(mode, choice)
             return {"owner": self.owner}
 
+    def desktop_ready(self):
+        return self.owner in DESKTOPS and self.ready_file.is_file() and self.rfb.is_socket()
+
     def status(self):
         with self.mutex:
             samples = self.recorder.state()
             available = self.find()
             note = self.message
-            ready = self.owner in DESKTOPS and self.rfb.is_socket()
+            ready = self.desktop_ready()
             if ready:
                 note = "Desktop ready"
                 if self.owner == "tuning":
@@ -236,8 +251,10 @@ class Engine:
                         note = json.loads((self.run / "tune-result.json").read_text())["message"]
                     except (OSError, ValueError, KeyError):
                         pass
-            elif self.owner == "logger" and samples["age"] is not None and samples["age"] < 3000:
+            elif self.owner == "logger" and samples["recording"]:
                 note = "ECU connected"
+            elif self.poll_failed:
+                note = "No MS43X001 samples · check ECU power and firmware"
             return dict(owner=self.owner, message=note, desktop=ready, samples=samples, selected=self.selected,
                         adapters=[asdict(a) for a in available], licence=self.activation.state())
 

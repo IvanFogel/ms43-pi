@@ -5,6 +5,7 @@ import android.app.Application
 import android.bluetooth.BluetoothManager
 import android.net.Uri
 import android.os.SystemClock
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -79,7 +80,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
     fun configure(preset: String, selected: List<String>) {
         if (selected.isEmpty() || selected.any { it !in channels }) return
         selections.update { it + (preset to selected) }
-        preferences.edit().putString(preset, selected.joinToString(",")).apply()
+        preferences.edit { putString(preset, selected.joinToString(",")) }
     }
 
     @SuppressLint("MissingPermission")
@@ -100,7 +101,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
 
     fun connect(address: String, code: ByteArray, remembered: Boolean = false) {
         disconnect(false)
-        preferences.edit().putBoolean("paused", false).apply()
+        preferences.edit { putBoolean("paused", false) }
         val device = peers.value.find { it.address == address }?.name ?: "MS43 Pi"
         _pi.value = Pi(device = device, connecting = true, message = "Connecting…")
         reconnect = viewModelScope.launch(Dispatchers.IO) {
@@ -118,11 +119,22 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
                         trusted = true
                     }
                     pause = 1500L
-                    runCatching { remote.request("clock", json("epoch" to System.currentTimeMillis() / 1000L)) }
+                    if (!isActive || connection !== remote) break
                     _pi.value = Pi(device = device, connected = true, message = "Reading Pi status…")
                     status(remote)
                     refresh()
+                    var syncAttempts = 0
+                    var nextSync = 0L
                     while (isActive) {
+                        if (pi.value.owner != "flashing" && syncAttempts < 3 &&
+                            SystemClock.elapsedRealtime() >= nextSync) {
+                            val synced = runCatching {
+                                remote.request("clock", json("epoch" to System.currentTimeMillis() / 1000L))
+                                    .getBoolean("synced")
+                            }.getOrDefault(false)
+                            syncAttempts = if (synced) 3 else syncAttempts + 1
+                            nextSync = SystemClock.elapsedRealtime() + 10_000L
+                        }
                         delay(if (viewer.value != null || transfer.get()) 1400 else 300)
                         status(remote)
                     }
@@ -144,7 +156,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun disconnect(pause: Boolean = true) {
-        if (pause) preferences.edit().putBoolean("paused", true).apply()
+        if (pause) preferences.edit { putBoolean("paused", true) }
         reconnect?.cancel()
         reconnect = null
         listing?.cancel()
@@ -254,8 +266,8 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
     fun action(op: String, options: JSONObject = JSONObject()) = perform { remote ->
         remote.request(op, options)
         if (op == "shutdown") {
-            disconnect()
-            notice.value = "Shutdown requested."
+            // Only an explicit phone disconnect should pause automatic reconnection.
+            notice.value = "Shutdown requested. The phone will reconnect when power returns."
         } else status(remote)
     }
 }

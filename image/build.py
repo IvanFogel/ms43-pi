@@ -11,6 +11,7 @@ import subprocess as sp
 import tempfile
 
 import fetch
+import compat
 from fetch import CACHE, ROOT, KERNEL
 
 HERE = ROOT / "image"
@@ -147,6 +148,7 @@ def payload(work, stage):
         shutil.copytree(HERE / "system", root / "system")
         shutil.copytree(ROOT / "pi/ms43pi", root / "ms43pi", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(CACHE / "publish", root / "publish")
+        compat.export(root / "compat")
         shutil.copyfile(ROOT / "installer/seed.py", root / "seed.py")
     shutil.copyfile(HERE / f"guest/{stage}.sh", root / "setup.sh")
     size = int(sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) * 1.3 / MIB) + 32

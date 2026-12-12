@@ -74,7 +74,7 @@ internal fun Desktop(garage: Garage, pi: Pi, mode: String, leave: () -> Unit) {
                 if (state != "closed" && (pi.connecting || pi.owner == mode)) CircularProgressIndicator(Modifier.size(28.dp))
                 Detail(when {
                     !pi.connected -> pi.message
-                    pi.owner != mode -> "Desktop closed · ${pi.message}"
+                    pi.owner != mode -> if (pi.message.startsWith("Desktop")) pi.message else "Desktop closed · ${pi.message}"
                     state == "closed" -> "The viewer lost its connection."
                     else -> "Opening ${if (flasher) "MS4X Flasher" else "MS43 Tuner"}…"
                 })

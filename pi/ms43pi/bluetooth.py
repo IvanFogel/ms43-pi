@@ -152,7 +152,7 @@ class Radio:
                                    ("Pairable", dbus.Boolean(available)),
                                    ("Discoverable", dbus.Boolean(available))):
                     if managed[path][ADAPTER].get(key) != value:
-                        props.Set(ADAPTER, key, value)
+                        props.Set(ADAPTER, key, value, signature="ssv")
                 self.adapter = path
         except dbus.DBusException as exc:
             logging.warning("Bluetooth unavailable: %s", exc.get_dbus_name())

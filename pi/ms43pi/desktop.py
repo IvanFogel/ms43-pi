@@ -1,4 +1,5 @@
 """Private desktop. Its lifetime follows the application, never the phone."""
+from contextlib import closing
 import os
 from pathlib import Path
 import secrets
@@ -7,9 +8,35 @@ import sys
 import time
 
 
+def wait_for_window(app):
+    """Keep the phone's progress indicator until the first application window is mapped."""
+    if "MS43_XSERVER" in os.environ:  # no window manager for the isolated transport test
+        return
+    try:
+        from Xlib import display, X
+        with closing(display.Display()) as user:
+            root = user.screen().root
+            atom = user.intern_atom("_NET_CLIENT_LIST")
+            for _ in range(480):
+                if app.poll() is not None:
+                    return
+                clients = root.get_full_property(atom, X.AnyPropertyType)
+                if clients and len(clients.value):
+                    return
+                time.sleep(.25)
+    except Exception:
+        # A window-manager failure must never terminate a running application.
+        print("Window detection unavailable, connecting directly", file=sys.stderr)
+
+
 def run(argv):
     runtime = Path(os.environ["MS43_RUNTIME"])
     rfb = runtime / "desktop.sock"
+    ready = runtime / "desktop.ready"
+    ready.unlink(missing_ok=True)
+    if "MS43_XSERVER" not in os.environ:
+        # PrivateTmp=true isolates this directory from all other services.
+        Path("/tmp/.X11-unix").mkdir(exist_ok=True, mode=0o700)
     auth = Path(os.environ["XAUTHORITY"])
     auth.touch(mode=0o600, exist_ok=True)
     sp.run(["xauth", "-q", "-f", auth], input=f"add :43 . {secrets.token_hex(16)}\n",
@@ -22,7 +49,7 @@ def run(argv):
                  stdout=sp.DEVNULL)
     wm = None
     try:
-        for _ in range(120):
+        for _ in range(600):
             if x.poll() is not None:
                 raise RuntimeError("Display failed")
             if rfb.is_socket():
@@ -32,8 +59,13 @@ def run(argv):
             raise RuntimeError("Display timed out")
         if os.environ.get("MS43_XSERVER") is None:
             wm = sp.Popen(["openbox", "--sm-disable", "--config-file", "/etc/ms43/openbox.xml"], stdout=sp.DEVNULL)
-        return sp.run(["dbus-run-session", "--", *argv]).returncode
+        with sp.Popen(["dbus-run-session", "--", *argv]) as app:
+            wait_for_window(app)
+            if app.poll() is None:
+                ready.touch(mode=0o600)
+            return app.wait()
     finally:
+        ready.unlink(missing_ok=True)
         for child in (wm, x):
             if child and child.poll() is None:
                 child.terminate()

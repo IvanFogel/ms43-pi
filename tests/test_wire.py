@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from cryptography.exceptions import InvalidTag
 from ms43pi.engine import Engine
-from ms43pi.server import Server
+from ms43pi.server import Server, sync_clock
 from ms43pi.storage import Library
 from ms43pi.wire import CONTROL, VIDEO, CREDIT, MAGIC, Link, exact, proof
 
@@ -103,8 +103,19 @@ class ConnectionTest(unittest.TestCase):
             self.assertIn("error", json.loads(self.link.receive()[1]))
             run.assert_not_called()
 
+    def test_slow_initial_clock_sync_uses_relative_time(self):
+        epoch = 1800000000
+        with patch("ms43pi.server.sp.run") as run, patch("ms43pi.server.time.time", side_effect=[epoch+50, epoch+10]), \
+                patch("ms43pi.server.time.monotonic", side_effect=[0, 10]):
+            self.assertTrue(sync_clock(epoch, False))
+            self.assertEqual(run.call_args.args[0][-4:], ["xbb", "-50000000", "true", "false"])
+        with patch("ms43pi.server.sp.run") as run:
+            self.assertRaises(ValueError, sync_clock, int(time.time()) + 60, True)
+            run.assert_not_called()
+
     def test_viewer_data_reconnect_does_not_change_owner(self):
         self.engine.owner = "flashing"
+        self.engine.ready_file.touch()
         with socket.socket(socket.AF_UNIX) as listener:
             listener.settimeout(3)
             listener.bind(str(self.engine.rfb))
@@ -117,6 +128,9 @@ class ConnectionTest(unittest.TestCase):
                 tag = struct.pack(">I", generation)
                 with rfb:
                     rfb.settimeout(3)
+                    self.link.send_json(dict(id=2, op="detach", generation=generation-1))
+                    self.assertIn("result", json.loads(self.link.receive()[1]))
+                    self.link.send(VIDEO, struct.pack(">I", generation-1) + b"stale")
                     for i in range(8):
                         rfb.sendall(b"desktop")
                         self.assertEqual(self.link.receive(), (VIDEO, tag + b"desktop"))

@@ -3,7 +3,7 @@ package net.ms43pi.app
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -199,7 +199,7 @@ internal fun FlashingScreen(garage: Garage, pi: Pi) {
             Block {
                 Label("Hardware ID")
                 val id = if (pi.connected) licence.id else null
-                if (id == null) Detail("Open the official Flasher, copy the hardware ID there and tap Check. If it stays blank, use the ID shown in Flasher.")
+                if (id == null) Detail("Open Flasher and tap Identify with the ECU connected. When the activation prompt appears, tap Check. If this field stays blank, use the ID shown in Flasher.")
                 else SelectionContainer { Text(id, fontFamily = Mono, color = Bright) }
                 Secondary("Copy hardware ID", id != null) {
                     if (id != null) {
@@ -208,12 +208,12 @@ internal fun FlashingScreen(garage: Garage, pi: Pi) {
                     }
                 }
                 Secondary("Generate licence ↗") {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://activation.ms4x.net/"))) }
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://activation.ms4x.net/".toUri())) }
                         .onFailure { garage.notice.value = "Open https://activation.ms4x.net/ in a browser." }
                 }
                 Detail("Only the activation website needs internet on your phone.")
                 Primary("Import licence.lic", hasTool && progress.isEmpty()) { importer.launch(arrayOf("*/*")) }
-                Detail("In Flasher, select Settings → Load License. Tap Fill picker, check the path and press Open. Check the licence status after Flasher verifies it.")
+                Detail("In Flasher, select Settings → Load License. Tap Fill picker, check the path and confirm with Select or Open. Close and reopen Flasher, tap Identify, then Check to verify the licence.")
             }
         }
         item {

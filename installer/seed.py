@@ -7,8 +7,11 @@ import secrets
 import struct
 import uuid
 
-FLASHER_URL = "https://github.com/ms4x-net/ms4x_flasher/releases/download/v1.6.1/ms4x-flasher_1.6.1_arm64.deb"
-FLASHER_SHA = "4cc431968d634438fa867bcfb87e0c3dca82cab8006e05fb0cba90b372aaa3fd"
+# All three 1.6.1 Linux downloads contain the same x86-64 executable.
+# Pin the correctly labelled download and run it unchanged under user-mode QEMU.
+FLASHER_URL = "https://github.com/ms4x-net/ms4x_flasher/releases/download/v1.6.1/ms4x-flasher_1.6.1_amd64.deb"
+FLASHER_SHA = "aa43f5ad9323783f625794449676e73b5dabd4a43aee8f8bdefd8e175f854e96"
+FLASHER_EXE_SHA = "02a3a95897fd16a33158c0725f5dc97bc484f8c2354a1d2e69420d04920d6d32"
 CAPACITY = 36 * 1024 * 1024
 HEADER = 4096
 PLACEHOLDER = b"systemd.machine_id=" + b"0"*32

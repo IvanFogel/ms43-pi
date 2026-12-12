@@ -31,3 +31,5 @@ libgtk-3-0t64
 tesseract-ocr
 tesseract-ocr-eng
 xfonts-base
+xdg-desktop-portal-gtk
+xdg-desktop-portal

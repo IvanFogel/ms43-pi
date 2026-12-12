@@ -8,6 +8,7 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal data class Peer(val name: String, val address: String)
 
-// Pairing codes never appear in intents, logcat, saved UI state or plain preferences.
+// The pairing key is encrypted with Android Keystore before persistence.
 internal class Pairing(context: Context) {
     private val pref = context.getSharedPreferences("private-link", Context.MODE_PRIVATE)
     private val alias = "ms43pi.link.v1"
@@ -52,7 +53,7 @@ internal class Pairing(context: Context) {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         c.updateAAD(address.toByteArray())
         val sealed = Base64.encodeToString(c.iv + c.doFinal(code), Base64.NO_WRAP)
-        pref.edit().putString("address", address).putString("pair", sealed).apply()
+        pref.edit { putString("address", address).putString("pair", sealed) }
     }
 
     fun load(): Pair<String, ByteArray>? = runCatching {
@@ -64,7 +65,7 @@ internal class Pairing(context: Context) {
         address to c.doFinal(bytes, 12, bytes.size - 12)
     }.getOrNull()
 
-    fun clear() { pref.edit().clear().apply() }
+    fun clear() { pref.edit { clear() } }
 }
 
 internal fun json(vararg entries: Pair<String, Any?>) = JSONObject().also { obj ->

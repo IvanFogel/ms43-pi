@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Read the verified seed and populate the persistent application volume, never the system image."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,7 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 
-from seed import unpack, FLASHER_SHA
+from seed import unpack, FLASHER_SHA, FLASHER_EXE_SHA
 
 BASE = Path("/var/lib/ms43")
 
@@ -44,8 +45,12 @@ def main():
                 deb.write_bytes(package)
                 sp.run(["dpkg-deb", "-x", deb, staging / "root"], check=True)
                 payload = staging / "root/opt/ms4x-flasher"
-                if not (payload / "ms4x-flasher").is_file() or target.exists():
+                exe = payload / "ms4x-flasher"
+                if not exe.is_file() or exe.is_symlink() or target.exists():
                     raise RuntimeError("Unexpected Flasher installation")
+                with exe.open("rb") as program:
+                    if hashlib.file_digest(program, "sha256").hexdigest() != FLASHER_EXE_SHA:
+                        raise RuntimeError("Unexpected Flasher executable")
                 (payload / FLASHER_SHA).touch()
                 payload.chmod(0o755)
                 os.sync()

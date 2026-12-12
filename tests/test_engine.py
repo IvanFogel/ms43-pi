@@ -116,7 +116,7 @@ class EngineTest(unittest.TestCase):
         try:
             e.desktop("flashing", {})
             proc = e.process
-            self.assertTrue(wait_for(e.rfb.is_socket))
+            self.assertTrue(wait_for(e.desktop_ready))
             for _ in range(2):
                 with socket.socket(socket.AF_UNIX) as viewer:
                     viewer.settimeout(4)
@@ -135,3 +135,4 @@ class EngineTest(unittest.TestCase):
                 e.process.wait(timeout=10)
                 e.tick()
         self.assertIsNone(e.process)
+        self.assertFalse(e.ready_file.exists())

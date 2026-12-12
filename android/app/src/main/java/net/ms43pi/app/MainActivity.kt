@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +96,7 @@ internal fun GarageApp(garage: Garage) {
     val progress by garage.progress.collectAsStateWithLifecycle()
     val viewer by garage.viewer.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
+    val screens = rememberSaveableStateHolder()
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(note) {
         if (note.isNotEmpty()) {
@@ -121,12 +123,14 @@ internal fun GarageApp(garage: Garage) {
                             .padding(16.dp, 6.dp), color = Warn, fontSize = 14.sp)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (tab) {
-                        Tab.Dashboard -> DashboardScreen(garage, pi) { tab = Tab.Settings }
-                        Tab.Logs, Tab.Files -> key(tab) { LibraryScreen(garage, pi, tab == Tab.Logs) }
-                        Tab.Tuning -> TuningScreen(garage, pi) { tab = Tab.Files }
-                        Tab.Flashing -> FlashingScreen(garage, pi)
-                        Tab.Settings -> SettingsScreen(garage, pi)
+                    screens.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                            Tab.Dashboard -> DashboardScreen(garage, pi) { tab = Tab.Settings }
+                            Tab.Logs, Tab.Files -> LibraryScreen(garage, pi, tab == Tab.Logs)
+                            Tab.Tuning -> TuningScreen(garage, pi) { tab = Tab.Files }
+                            Tab.Flashing -> FlashingScreen(garage, pi)
+                            Tab.Settings -> SettingsScreen(garage, pi)
+                        }
                     }
                 }
                 Navigation(tab) { tab = it }

@@ -11,6 +11,21 @@ from .storage import Transfer, storage
 from .wire import Link, Viewer, CONTROL
 
 
+def sync_clock(epoch, flashing):
+    """Use a relative adjustment so cold-starting polkit cannot leave the clock behind."""
+    if type(epoch) is not int or not 1704067200 <= epoch < 4102444800:
+        raise ValueError("Invalid phone time")
+    start = time.monotonic()
+    delta = epoch - time.time()
+    if abs(delta) > 2:
+        if flashing:
+            raise ValueError("Clock update deferred during flashing")
+        sp.run(["busctl", "--system", "--timeout=15s", "--", "call", "org.freedesktop.timedate1",
+                "/org/freedesktop/timedate1", "org.freedesktop.timedate1", "SetTime", "xbb",
+                str(round(delta * 1_000_000)), "true", "false"], check=True, capture_output=True, timeout=17)
+    return abs(time.time() - epoch - (time.monotonic() - start)) <= 3
+
+
 class Session:
     def __init__(self, engine, link):
         self.engine = engine
@@ -30,15 +45,7 @@ class Session:
         if op == "status":
             return dict(**e.status(), storage=storage(e.lib.base), uptime=int(time.monotonic()))
         if op == "clock":
-            epoch = cmd["epoch"]
-            if type(epoch) is not int or not 1704067200 <= epoch < 4102444800:
-                raise ValueError("Invalid phone time")
-            if abs(epoch - time.time()) > 2:
-                if e.owner == "flashing":
-                    raise ValueError("Clock update deferred during flashing")
-                sp.run(["timedatectl", "--no-ask-password", "set-time", "@" + str(epoch)], check=True,
-                       capture_output=True, timeout=6)
-            e.recorder.synced = abs(time.time() - epoch) <= 8
+            e.recorder.synced = sync_clock(cmd["epoch"], e.owner == "flashing")
             return dict(synced=e.recorder.synced)
         if op == "list":
             return e.lib.items(cmd["area"], cmd.get("offset", 0))
@@ -60,7 +67,7 @@ class Session:
             return e.desktop(cmd["mode"], cmd)
         if op == "attach":
             self.detach()
-            if e.owner != cmd["mode"] or e.owner not in ("tuning", "flashing") or not e.rfb.is_socket():
+            if e.owner != cmd["mode"] or not e.desktop_ready():
                 raise ValueError("Desktop is not ready")
             generation = cmd["generation"]
             if type(generation) is not int or not 1 <= generation < 2**31:
@@ -74,7 +81,7 @@ class Session:
                 return self.detach()
             return {}
         if op in ("checkLicence", "fillPicker"):
-            if e.owner != "flashing" or not e.rfb.is_socket():
+            if e.owner != "flashing" or not e.desktop_ready():
                 raise ValueError("Open the official Flasher first")
             if op == "fillPicker":
                 e.activation.choose()
