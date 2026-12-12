@@ -2,6 +2,9 @@
 Description=MS43 Pi wired SSH session
 Requires=ms43-login.service
 After=ms43-login.service
+# Each socket is disposable. Keep disconnect details in the journal without
+# retaining a failed unit in RAM for every client that closes the connection.
+CollectMode=inactive-or-failed
 
 [Service]
 ExecStart=/usr/sbin/sshd -i -e -f /etc/ms43/sshd_config

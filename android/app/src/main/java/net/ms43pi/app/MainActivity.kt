@@ -117,6 +117,9 @@ internal fun GarageApp(garage: Garage) {
                     Text(progress, Modifier.padding(12.dp, 3.dp), color = Mint, fontSize = 13.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 }
+                if (pi.connected && pi.power.warn) {
+                    PowerWarning(Modifier.clickable { tab = Tab.Settings })
+                }
                 if (pi.connected && (pi.warning || pi.logError != null)) {
                     Text(pi.logError ?: "Storage low · ${sizeLabel(pi.free)} free. Save your drives.",
                         Modifier.fillMaxWidth().background(Warn.copy(.12f)).clickable { tab = Tab.Settings }
@@ -138,6 +141,13 @@ internal fun GarageApp(garage: Garage) {
         }
         SnackbarHost(snack, modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp, 12.dp))
     }
+}
+
+@Composable
+internal fun PowerWarning(modifier: Modifier = Modifier) {
+    Text("Low Pi supply voltage detected · Avoid ECU writes",
+        modifier.fillMaxWidth().background(Red.copy(.14f)).padding(16.dp, 6.dp),
+        color = Red, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable

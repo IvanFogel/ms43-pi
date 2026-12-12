@@ -54,6 +54,12 @@ python3 tools/ssh_test.py
 
 The recipe fixes inputs and layout. Filesystem identifiers, build timestamps, signatures and compression can differ across builds. The checksums describe a particular output. Rebuild and retest after changes. Each prepared card deliberately has its own hash. For an APK rebuild from the source archive, put the bundled noVNC tarball at `.build/novnc.tgz` and use the same toolchain and signing identity. Use a clean build to avoid incremental DEX differences.
 
+## Pi 3B+ fault handling
+
+`ms43-board.service` watches this boot's kernel messages. It runs separately from the unprivileged logger. The service records the time of a Pi voltage alarm under `/run/ms43-board` and can lower the CPU ceiling through the kernel's frequency policy. The app combines the monotonic event time with the [kernel voltage alarm](https://docs.kernel.org/hwmon/raspberrypi-hwmon.html). On other boards the helper exits without changing system settings.
+
+Radio recovery requires three recent HCI reset timeouts in 20 seconds, the onboard Broadcom serial device, an unblocked radio and confirmation from BlueZ that the controller is off. Attempts are spaced at least two minutes apart and limited to three per helper run. The service can write only the CPU ceiling and the Broadcom driver bind and unbind controls under sysfs. It cannot reset a USB adapter. Ordinary Bluetooth disconnects leave the controller alone.
+
 ## Package the kit
 
 ```sh

@@ -63,6 +63,7 @@ def check_os(raw, partitions, notices):
                 "etc/systemd/system/multi-user.target.wants/ms43.service",
                 "etc/systemd/system/multi-user.target.wants/ms43-provision.service",
                 "etc/systemd/system/multi-user.target.wants/ms43-login.service",
+                "etc/systemd/system/multi-user.target.wants/ms43-board.service",
                 "usr/sbin/sshd"]
     if any("squashfs-root/" + path not in listing for path in required):
         raise ValueError("Missing system components")
@@ -79,6 +80,7 @@ def check_os(raw, partitions, notices):
     for folder, files in [("opt/ms43/ms43pi", list((ROOT / "pi/ms43pi").glob("*.py")) +
                            [ROOT / "pi/ms43pi/channels.json"]),
                           ("usr/local/lib/ms43", [ROOT / "installer/seed.py", ROOT / "image/system/provision.py",
+                                                  ROOT / "image/system/board.py",
                                                   ROOT / "image/system/grow-data", ROOT / "image/system/login-state"]),
                           ("etc/systemd/system", list((ROOT / "image/system").glob("ms43-*.service")) +
                                                  [ROOT / "image/system/ms43-ssh.socket"]),

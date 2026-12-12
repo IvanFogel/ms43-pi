@@ -38,6 +38,46 @@ class EngineTest(unittest.TestCase):
         for key in ("WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "XDG_CURRENT_DESKTOP"):
             self.engine.env.pop(key, None)
 
+    def test_low_voltage_tracks_real_pi_sensor_without_phone(self):
+        sysfs = self.root / "class/hwmon"
+        self.engine.power.sysfs = self.root
+        self.engine.power.history = self.root / "last-low"
+        self.engine.tick()
+        self.assertEqual(self.engine.status()["power"], {"low": None, "lastLowSeconds": None, "cpuLimitMHz": None})
+        limit = self.root / "devices/system/cpu/cpufreq/policy0/scaling_max_freq"
+        limit.parent.mkdir(parents=True)
+        limit.write_text("900000")
+        other = sysfs / "hwmon0"
+        other.mkdir(parents=True)
+        (other / "name").write_text("cpu_thermal\n")
+        (other / "in0_lcrit_alarm").write_text("1")
+        sensor = sysfs / "hwmon7"
+        sensor.mkdir()
+        (sensor / "name").write_text("rpi_volt\n")
+        alarm = sensor / "in0_lcrit_alarm"
+        alarm.write_text("0\n")
+        self.engine.tick()
+        self.assertEqual(self.engine.status()["power"], {"low": False, "lastLowSeconds": None, "cpuLimitMHz": 900})
+        self.engine.power.history.write_text("4")
+        with patch("ms43pi.engine.time.monotonic", return_value=11.2):
+            self.engine.tick()
+            self.assertEqual(self.engine.status()["power"]["lastLowSeconds"], 7)
+        self.engine.power.history.write_text("800")
+        with patch("ms43pi.engine.time.monotonic", return_value=13.0):
+            alarm.write_text("1\n")
+            self.engine.tick()
+            self.assertEqual(self.engine.status()["power"], {"low": True, "lastLowSeconds": 0, "cpuLimitMHz": 900})
+        with patch("ms43pi.engine.time.monotonic", return_value=37.6):
+            alarm.write_text("0")
+            self.engine.tick()
+            self.assertEqual(self.engine.status()["power"], {"low": False, "lastLowSeconds": 24, "cpuLimitMHz": 900})
+            alarm.write_text("bad")
+            self.engine.tick()
+            self.assertIsNone(self.engine.status()["power"]["low"])
+            alarm.unlink()
+            self.engine.tick()
+            self.assertEqual(self.engine.status()["power"], {"low": None, "lastLowSeconds": 24, "cpuLimitMHz": 900})
+
     def test_select_unambiguous_adapters_with_no_serial(self):
         tty = self.root / "tty"
         device = self.root / "devices/usb1/1-2"

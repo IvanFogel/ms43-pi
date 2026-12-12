@@ -33,6 +33,16 @@ internal val presets = linkedMapOf(
 internal data class Sensor(val id: String, val title: String, val unit: String, val low: Double, val high: Double, val digits: Int)
 internal data class Sample(val time: Long, val values: Map<String, Double>)
 internal data class Adapter(val key: String, val label: String)
+internal data class Power(val low: Boolean? = null, val secondsAgo: Long? = null, val limitMHz: Int? = null) {
+    val warn get() = low == true || (secondsAgo != null && secondsAgo in 0L..29L)
+}
+
+internal fun readPower(info: JSONObject?) = Power(
+    low = info?.opt("low") as? Boolean,
+    secondsAgo = info?.optLong("lastLowSeconds", -1L)?.takeIf { it >= 0L },
+    limitMHz = info?.optInt("cpuLimitMHz", 0)?.takeIf { it > 0 }
+)
+
 internal data class Licence(val state: String = "awaiting", val id: String? = null,
                             val staged: Boolean = false, val available: Boolean = false,
                             val hint: String = "", val checking: Boolean = false)
@@ -45,6 +55,7 @@ internal data class Pi(
     val adapters: List<Adapter> = emptyList(), val licence: Licence = Licence(),
     val history: List<Sample> = emptyList(), val sampleTime: Long? = null,
     val wiredAddress: String = "", val sshFingerprint: String = "",
+    val power: Power = Power(),
     val sequence: Long = -1L
 ) {
     fun age(now: Long): Long? = sampleTime?.let { (now - it).coerceAtLeast(0) }
@@ -205,6 +216,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
                 free = disk.getLong("free"), total = disk.getLong("total"),
                 warning = disk.getBoolean("warning"), uptime = info.getLong("uptime"),
                 selected = info.getString("selected"),
+                power = readPower(info.optJSONObject("power")),
                 wiredAddress = ssh?.optString("address").orEmpty(),
                 sshFingerprint = ssh?.optString("fingerprint").orEmpty(),
                 adapters = info.getJSONArray("adapters").objects().map { Adapter(it.getString("key"), it.getString("label")) },

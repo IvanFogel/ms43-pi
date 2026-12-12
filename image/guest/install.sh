@@ -68,13 +68,14 @@ install -m 0644 system/*.service /etc/systemd/system/
 install -m 0644 system/ms43-ssh.socket /etc/systemd/system/
 install -m 0644 system/sshd_config /etc/ms43/
 install -m 0755 system/login-state /usr/local/lib/ms43/
+install -m 0644 system/board.py /usr/local/lib/ms43/
 install -D -m 0644 system/10-ms43.network /etc/systemd/network/10-ms43.network
 install -D -m 0644 system/82-ms43-ethernet.rules /etc/udev/rules.d/82-ms43-ethernet.rules
 # Save only a successfully changed password, before passwd returns to the user.
 echo 'password required pam_exec.so seteuid /usr/local/lib/ms43/login-state save' >>/etc/pam.d/passwd
 install -m 0644 system/bluetooth.conf /etc/systemd/system/bluetooth.service.d/ms43.conf
 systemctl unmask systemd-networkd.service systemd-networkd.socket
-systemctl enable bluetooth.service ms43-provision.service ms43.service ms43-login.service
+systemctl enable bluetooth.service ms43-provision.service ms43.service ms43-login.service ms43-board.service
 systemctl set-default multi-user.target
 rm -f /boot/firmware/{user-data,network-config,meta-data,firstrun.sh,ssh,ssh.txt,userconf,userconf.txt}
 printf '\n[all]\ndtoverlay=disable-wifi\n' >>/boot/firmware/config.txt
@@ -89,7 +90,7 @@ runuser -u ms43 -- /opt/ms43-tuner/MS43Logger.AvaloniaApp --catalogue >/tmp/cata
 runuser -u ms43 -- /opt/ms43-compat/usr/bin/qemu-x86_64 -version
 test -r /usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service
 python3 -c 'import json;c=json.load(open("/tmp/catalogue"));assert c["variants"]==["ms43x"] and len(c["channels"])==96'
-systemd-analyze verify ms43.service ms43-provision.service bluetooth.service ms43-login.service ms43-ssh.socket ms43-ssh@.service
+systemd-analyze verify ms43.service ms43-provision.service bluetooth.service ms43-login.service ms43-ssh.socket ms43-ssh@.service ms43-board.service
 dpkg-query -W -f='${binary:Package}\t${Version}\n' >/usr/share/ms43-packages.tsv
 rm -f /var/log/{wtmp,btmp,lastlog,dpkg.log,alternatives.log} /var/log/apt/*.log /var/log/apt/*.xz
 sync

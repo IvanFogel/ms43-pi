@@ -177,6 +177,14 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                 Detail("MS43 Pi · Development build · MS43X001")
                 Detail(pi.message)
                 if (pi.connected) {
+                    val power = pi.power
+                    Detail(when {
+                        power.low == true -> "Pi supply · Low voltage detected. Check the power cable and supply."
+                        power.low == null -> "Pi supply · Voltage sensor unavailable"
+                        power.secondsAgo != null -> "Pi supply · Last low voltage ${timeLabel(power.secondsAgo)} ago"
+                        else -> "Pi supply · No low voltage observed since monitoring started"
+                    }, if (power.warn) Red else Muted)
+                    power.limitMHz?.let { Detail("CPU limit · $it MHz") }
                     Detail("USB owner · ${pi.owner}\nUptime · ${timeLabel(pi.uptime)}\nClock · ${if (pi.synced) "Synced from phone" else "Unsynchronised"}\nSamples · ${pi.sequence.coerceAtLeast(0)}")
                     pi.activeFile?.let { Detail("Current log · $it") }
                     if (!pi.synced && !desktop) Secondary("Sync phone time") {

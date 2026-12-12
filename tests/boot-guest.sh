@@ -24,6 +24,9 @@ findmnt -no OPTIONS /var/lib/ms43 | grep -qw rw
 systemctl is-active ms43-provision.service
 systemctl is-active ms43.service
 systemctl is-active ms43-login.service
+if grep -aq 'Raspberry Pi 3 Model B Plus' /sys/firmware/devicetree/base/model; then
+    systemctl is-active ms43-board.service
+fi
 test -s /run/ms43-ssh.pub
 test "$(stat -c %a /var/lib/ms43/ssh)" = 700
 test "$(stat -c %a /var/lib/ms43/ssh/password)" = 600

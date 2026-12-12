@@ -58,12 +58,52 @@ def select(available, selected):
     return None
 
 
+class PowerMonitor:
+    """Sample the Pi's kernel voltage alarm even when no viewer is connected."""
+    def __init__(self, sysfs=Path("/sys"), history=Path("/run/ms43-board/last-low")):
+        self.sysfs = sysfs
+        self.history = history
+        self.low = self.last_low = self.ceiling = None
+
+    def sample(self):
+        self.low = None
+        try:
+            limit = self.sysfs / "devices/system/cpu/cpufreq/policy0/scaling_max_freq"
+            self.ceiling = int(limit.read_text()) // 1000
+        except (OSError, ValueError):
+            self.ceiling = None
+        try:
+            # The board service also sees kernel alarms before the logger starts.
+            stamp = int(self.history.read_text())
+            if 0 <= stamp <= time.monotonic() and (self.last_low is None or stamp > self.last_low):
+                self.last_low = stamp
+        except (OSError, ValueError):
+            pass
+        for folder in (self.sysfs / "class/hwmon").glob("hwmon*"):
+            try:
+                if (folder / "name").read_text().strip() != "rpi_volt":
+                    continue
+                alarm = (folder / "in0_lcrit_alarm").read_text().strip()
+            except (OSError, UnicodeError):
+                continue
+            if alarm in ("0", "1"):
+                self.low = alarm == "1"
+                if self.low:
+                    self.last_low = time.monotonic()
+                break
+
+    def state(self):
+        age = None if self.last_low is None else int(time.monotonic() - self.last_low)
+        return dict(low=self.low, lastLowSeconds=age, cpuLimitMHz=self.ceiling)
+
+
 class Engine:
     def __init__(self, library, runtime, find=adapters, executable=TUNER, launch=sp.Popen):
         self.lib, self.run = library, Path(runtime)
         self.run.mkdir(mode=0o700, exist_ok=True)
         self.find, self.exe, self.launch = find, executable, launch
         self.recorder = Recorder(library)
+        self.power = PowerMonitor()
         self.mutex = threading.RLock()
         self.process = self.chosen = self.reader = None
         self.owner, self.message = "waiting", "Looking for USB adapter"
@@ -156,6 +196,7 @@ class Engine:
 
     def tick(self):
         with self.mutex:
+            self.power.sample()
             self._reap()
             if self.owner in DESKTOPS:
                 if self.auto_probe and self.desktop_ready() and time.monotonic() > self.auto_probe:
@@ -255,7 +296,8 @@ class Engine:
                 note = "ECU connected"
             elif self.poll_failed:
                 note = "No MS43X001 samples · check ECU power and firmware"
-            return dict(owner=self.owner, message=note, desktop=ready, samples=samples, selected=self.selected,
+            return dict(owner=self.owner, message=note, desktop=ready, samples=samples, power=self.power.state(),
+                        selected=self.selected,
                         adapters=[asdict(a) for a in available], licence=self.activation.state())
 
     def request_shutdown(self):

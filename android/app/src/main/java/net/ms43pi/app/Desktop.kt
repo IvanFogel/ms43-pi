@@ -58,6 +58,7 @@ internal fun Desktop(garage: Garage, pi: Pi, mode: String, leave: () -> Unit) {
             if (zoom) TextButton(onClick = { pan = !pan }, enabled = connected) { Text(if (pan) "Pan on" else "Pan off") }
             TextButton(onClick = { typing = !typing }, enabled = connected) { Text("Keyboard") }
         }
+        if (pi.connected && pi.power.warn) PowerWarning()
         if (flasher && pi.licence.hint.isNotBlank()) {
             Detail(pi.licence.hint, color = Warn, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }

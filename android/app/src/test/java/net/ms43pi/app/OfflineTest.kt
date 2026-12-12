@@ -1,6 +1,7 @@
 package net.ms43pi.app
 
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -10,6 +11,18 @@ import java.io.IOException
 import java.security.SecureRandom
 
 class OfflineTest {
+    @Test fun powerWarningSurvivesBriefVoltageRecoveryAndOlderImages() {
+        assertNull(readPower(null).low)
+        assertFalse(readPower(JSONObject()).warn)
+        assertFalse(readPower(JSONObject("""{"low":null,"lastLowSeconds":null}""")).warn)
+        assertTrue(readPower(JSONObject("""{"low":true}""")).warn)
+        assertTrue(readPower(JSONObject("""{"low":false,"lastLowSeconds":29}""")).warn)
+        assertFalse(readPower(JSONObject("""{"low":false,"lastLowSeconds":30}""")).warn)
+        assertFalse(readPower(JSONObject("""{"low":false,"lastLowSeconds":-1}""")).warn)
+        assertNull(readPower(JSONObject()).limitMHz)
+        assertEquals(900, readPower(JSONObject("""{"cpuLimitMHz":900}""")).limitMHz)
+    }
+
     @Test fun qrAndManualEntryYieldSamePairingKey() {
         val secret = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val display = secret.hex().uppercase().chunked(4).joinToString("-")

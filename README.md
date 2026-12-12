@@ -2,7 +2,7 @@
 
 Private development kit for a Raspberry Pi 3B+ and an Android 8 or newer phone with Bluetooth Classic. The Pi records data over USB K+DCAN and hosts [MS43 Tuner](https://github.com/raph559/MS43_TUNER/tree/v0.2.0) and the optional [MS4X Flasher](https://github.com/ms4x-net/ms4x_flasher/releases/tag/v1.6.1). The phone displays the data and controls the desktop over Bluetooth.
 
-**Bench build.** Physical Pi testing is pending. The 96-channel logger requires the **MS43X001** logging definition and a compatible ECU. The official Flasher identifying an MS43 does not establish that it supports these channels. Stock 430069 did not produce samples on the bench. No ECU write is part of installation or verification.
+**Bench build.** Tested on a physical Raspberry Pi 3B+ with an Android 15 emulator. The 96-channel logger requires the **MS43X001** logging definition and a compatible ECU. Stock 430069 did not produce samples on either the PC or Pi. No ECU write is part of installation or verification. See [bench results and remaining checks](docs/VERIFICATION.md).
 
 ## Prepare a card
 
@@ -68,6 +68,14 @@ The Pi can run without a network cable. To use SSH, connect the onboard Ethernet
 3. Run `passwd` to change the shared initial password before leaving the device connected. This is a maintenance account with password-authenticated sudo. Keep it off untrusted networks and never forward port 22 to the internet.
 
 The password change, SSH host key and maintenance home directory persist on the card. The OS overlay resets on reboot. Reimaging creates a fresh SSH identity and resets the login. Root SSH and SSH forwarding are disabled. The Android app communicates over Bluetooth and has no SSH credentials.
+
+## Pi supply and radio
+
+On a Pi 3B+, the first kernel undervoltage alarm lowers the maximum CPU frequency to 900 MHz for the rest of that boot if the CPU supports it. A lower existing limit is respected. The normal limit returns at the next boot unless voltage drops again. **Settings → Diagnostics** displays the CPU limit and the time since the last alarm. A warning stays visible across all tabs and both desktops for 30 seconds after low voltage is detected.
+
+Avoid ECU writes on unstable power. Lowering the clock may reduce load, but the absence of an alarm cannot guarantee adequate power. See [Raspberry Pi power requirements](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#power-supply). Shut down from Settings before disconnecting power.
+
+After repeated controller reset timeouts the Pi can reinitialise its stalled onboard Bluetooth UART. This keeps the USB adapter, recording process and desktop session in place. The phone reconnects using its saved credentials.
 
 ## Use the six tabs
 

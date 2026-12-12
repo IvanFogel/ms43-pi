@@ -1,0 +1,29 @@
+[Unit]
+Description=MS43 Pi 3B+ supply and onboard Bluetooth recovery
+After=ms43-provision.service bluetooth.service
+ConditionPathExists=/sys/firmware/devicetree/base/model
+
+[Service]
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/ms43/board.py
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=5
+RuntimeDirectory=ms43-board
+RuntimeDirectoryMode=0755
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ReadOnlyPaths=/sys
+ReadWritePaths=-/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq
+ReadWritePaths=-/sys/bus/serial/drivers/hci_uart_bcm/unbind -/sys/bus/serial/drivers/hci_uart_bcm/bind
+InaccessiblePaths=-/boot/firmware -/var/lib/ms43 -/var/lib/bluetooth -/run/ms43-card -/run/ms43
+
+[Install]
+WantedBy=multi-user.target
