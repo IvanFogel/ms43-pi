@@ -17,7 +17,7 @@ from ms43pi.storage import IDS
 EXE = Path(".build/host/MS43Logger.AvaloniaApp")
 
 
-def ds2_responder(master, stop, requests):
+def ds2_responder(master, stop, requests, offline=None):
     buf = bytearray()
     while not stop.is_set():
         if not select.select([master], [], [], 0.1)[0]:
@@ -30,6 +30,9 @@ def ds2_responder(master, stop, requests):
             req = bytes(buf[:buf[1]])
             del buf[:len(req)]
             requests.append(req.hex())
+            if offline is not None and offline.is_set():
+                # The USB bridge can stay enumerated when the ECU and cable lose bench power.
+                continue
             if req.hex() in ("12089101e848002a", "120891002580002e"):
                 response = bytes.fromhex("1204a0b6")
             elif req.hex() == "12050bb0ac":

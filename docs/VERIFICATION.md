@@ -20,6 +20,8 @@ This is a development build. The checks below separate emulation from physical o
 
 A test run with multithreaded CPU emulation stopped in early Linux startup, before the appliance service started. An identical retry passed. The boot harness now uses single-threaded TCG for its four virtual cores. All six repeat boots passed across the three size settings. The interactive test keeps the normal QEMU CPU configuration. The physical results below cover a single 3B+.
 
+Virtual cards matching the reader sizes of 7,948,206,080 and 125,829,120,000 bytes each passed two boots with automatic sizing and two with an explicit size filling the card. Data partitions measured 6,232 MiB and 118,652 MiB respectively.
+
 ## Physical Pi 3B+ bench results
 
 The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tested the subsequent power, radio and SSH session changes in the board's RAM overlay. The development kit incorporates those changes in the read-only system. The board used a real FTDI cable and stock 430069 bench ECU. There were no ECU writes.
@@ -37,7 +39,15 @@ The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tes
 
 A physical Android phone paired with the headless board and opened Flasher over Bluetooth. The pairing window closed after authentication. The official application imported a genuine hardware-specific licence and recognized it on a fresh application launch. The app protocol reported activation. The Ethernet restart tests predate this licence.
 
-The first licensed Flasher session stalled while opening the serial connection. A fresh session identified software 430069 and successfully read the calibration. The 65,536 bytes saved to Reads matched both independent workstation backups. A subsequent download over the authenticated Bluetooth protocol matched all three byte for byte. The downloads, hardware ID and licence remain outside this project. A later full read attempt also stalled during connection. The compatibility runtime requires further testing before relying on it for programming.
+The first licensed Flasher session stalled while opening the serial connection. A fresh session identified software 430069 and successfully read the calibration. The 65,536 bytes saved to Reads matched both independent workstation backups. A subsequent download over the authenticated Bluetooth protocol matched all three byte for byte. The downloads, hardware ID and licence remain outside this project. Another connection attempt stalled before the full read. The follow-up tests below isolated a repeatable stall.
+
+### Recovery on the bench
+
+The D-CAN USB interface stayed enumerated when power to both the adapter's OBD side and the spare was cycled. Once communication resumed, Flasher identified 430069 and saved two matching 524,288-byte OBD reads. Their calibration matched the earlier 65,536-byte reads. These files stay outside the repository. The [publisher's OBD documentation](https://www.ms4x.net/index.php?title=How_to_connect) explains which protected bytes the interface omits.
+
+The same Flasher process later stalled on its menu. An isolated test on the 3B+ reproduced the stall after six open/close cycles with no physical serial devices visible. Its Linux pending signal count reached 2,687 of 2,687. Limiting the interpreter to one pending signal via `prlimit` let the same test complete 80 cycles. Both runs had background garbage collection disabled. The packaged launcher leaves garbage collection at its default and completed another 32 cycles with no adapter, then 18 after three attempts to identify an unresponsive pseudo-terminal. The limit applies only to the official executable and leaves the parent service, Tuner and logger unchanged.
+
+The host integration tests use the compiled decoder and check two kinds of power loss. A silent serial endpoint with USB still present causes the logger to close its file and reconnect automatically. A returning adapter on a different device node with the same USB identity also starts a fresh recording. Neither test runs a viewer.
 
 ### Physical Ethernet deployment of `83d23bd`
 
@@ -75,9 +85,11 @@ Run `python3 tools/ssh_test.py` on Linux with OpenSSH, mtools and QEMU. Supply t
 
 The separate boot test omits the Ethernet device. It checks that the maintenance service preserves per-card keys and that no network ports are open in that configuration.
 
+The upgrade tests also ran against the original `77369a2` card image and the Wi-Fi-capable base image. Each passed five virtual boots covering staging, automatic rollback of an unconfirmed trial, restaging, confirmation, persistence, rollback selection and cancellation.
+
 ### Optional Wi-Fi
 
-Run `python3 tools/boot_test.py --wifi --size-mib min` on a Linux host with the image test tools. On both boots the isolated ARM guest uses two mac80211_hwsim radios. A WPA2 access point and DHCP server run in a separate network namespace. The real image starts its Wi-Fi service and a device-bound SSH socket. The test checks the restricted configuration, absence of an IPv4 default route, reported Wi-Fi address and an authenticated SSH command using a disposable key. There is no Ethernet device. The default test checks that a card without credentials starts without a Wi-Fi configuration or listener.
+Run `python3 tools/boot_test.py --wifi --size-mib min` on a Linux host with the image test tools. On both boots the isolated ARM guest uses two mac80211_hwsim radios. A WPA2 access point and DHCP server run in a separate network namespace. The real image starts its Wi-Fi service and a device-bound SSH socket. The test checks the restricted configuration, absence of an IPv4 default route, reported Wi-Fi address and an authenticated SSH command using a disposable key. First the test logs in over Wi-Fi alone. It then adds a virtual Ethernet port, checks both SSH sockets and repeats the Wi-Fi login. The default test checks that a card without credentials starts without a Wi-Fi configuration or listener.
 
 Both Wi-Fi boots passed. With `tools/link_test.py --wifi`, the Android 15 emulator displayed the same Wi-Fi address in Settings over Bluetooth while the simulated drive was recording. Android Wi-Fi and mobile data were off. A real access point and onboard Pi WLAN remain to be tested.
 

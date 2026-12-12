@@ -106,7 +106,7 @@ def boot(work, cmdline, expected, cycle):
     found = re.search(r"MS43_DATA_BYTES_(\d+)", text)
     wifi = "ms43.fixture=wifi" in cmdline
     if wifi:
-        required.append("MS43_WIFI_SSH_OK")
+        required.extend(["MS43_WIFI_SSH_OK", "MS43_DUAL_SOCKETS_OK"])
     # growpart may reserve the final few sectors in an automatic layout.
     size = int(found[1]) if found else 0
     if not all(token in text for token in required) or not 0 <= expected - size < MIB:

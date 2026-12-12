@@ -1,11 +1,14 @@
 """Contract checks with no physical Bluetooth, serial ports or ECU access."""
 from pathlib import Path
+import resource
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from unittest.mock import Mock, patch
 
-from ms43pi import activation
+from ms43pi import activation, desktop
 from ms43pi.storage import Library
 
 
@@ -41,6 +44,20 @@ class ActivationTest(unittest.TestCase):
             self.assertTrue(activation.matches_process(proc, str(binary)))
             (proc / "cmdline").write_bytes(b"\0".join(v.encode() for v in [*expected[:-1], "/tmp/other"])+b"\0")
             self.assertFalse(activation.matches_process(proc, str(binary)))
+
+    def test_only_the_official_flasher_gets_a_bounded_signal_queue(self):
+        argv = activation.launcher(activation.OFFICIAL)
+        launch = desktop.application_command(argv)
+        self.assertEqual(launch[-len(argv):], argv)
+        self.assertEqual(desktop.application_command(["/opt/ms43-tuner/MS43Logger.AvaloniaApp"]),
+                         ["/opt/ms43-tuner/MS43Logger.AvaloniaApp"])
+        other = [*argv[:-1], "/tmp/other"]
+        self.assertEqual(desktop.application_command(other), other)
+        before = resource.getrlimit(resource.RLIMIT_SIGPENDING)
+        code = "import resource; print(*resource.getrlimit(resource.RLIMIT_SIGPENDING))"
+        result = subprocess.check_output([*launch[:-len(argv)], sys.executable, "-c", code], text=True)
+        self.assertEqual(tuple(map(int, result.split())), (1, before[1]))
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_SIGPENDING), before)
 
     def observe(self, text, identified=False):
         a = self.activation

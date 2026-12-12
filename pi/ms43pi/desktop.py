@@ -7,6 +7,18 @@ import subprocess as sp
 import sys
 import time
 
+from .activation import OFFICIAL, launcher
+
+
+def application_command(argv):
+    """Keep the Flasher's emulated .NET runtime from flooding its signal queue."""
+    if argv == launcher(OFFICIAL):
+        # NativeAOT repeatedly requests thread suspension during collection. On
+        # the 3B+ the interpreter can spend minutes draining queued requests.
+        # prlimit execs the same verified command. Only its soft limit changes.
+        return ["/usr/bin/prlimit", "--sigpending=1:", "--", *argv]
+    return argv
+
 
 def wait_for_window(app):
     """Keep the phone's progress indicator until the first application window is mapped."""
@@ -59,7 +71,7 @@ def run(argv):
             raise RuntimeError("Display timed out")
         if os.environ.get("MS43_XSERVER") is None:
             wm = sp.Popen(["openbox", "--sm-disable", "--config-file", "/etc/ms43/openbox.xml"], stdout=sp.DEVNULL)
-        with sp.Popen(["dbus-run-session", "--", *argv]) as app:
+        with sp.Popen(["dbus-run-session", "--", *application_command(argv)]) as app:
             wait_for_window(app)
             if app.poll() is None:
                 ready.touch(mode=0o600)

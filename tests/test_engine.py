@@ -116,16 +116,57 @@ class EngineTest(unittest.TestCase):
         self.assertRaises(ValueError, self.engine._tune_command, {"xdf": refs["xdf"]})
 
     @unittest.skipUnless(EXE.exists(), "Build native Tuner first")
-    def test_logger_without_viewer_and_usb_replug(self):
+    def test_shared_power_cycle_with_usb_still_present(self):
         master, slave = pty.openpty()
-        stop = threading.Event()
+        stop, offline = threading.Event(), threading.Event()
         seen = []
-        responder = threading.Thread(target=ds2_responder, args=(master, stop, seen), daemon=True)
+        responder = threading.Thread(target=ds2_responder, args=(master, stop, seen, offline), daemon=True)
         responder.start()
         e = self.engine
+        adapter = Adapter("test", "PTY", os.ttyname(slave))
+        e.exe, e.find = str(EXE.absolute()), lambda: [adapter]
+        supervisor = threading.Thread(target=e.serve, daemon=True)
+        supervisor.start()
+        try:
+            self.assertTrue(wait_for(lambda: e.status()["samples"]["recording"]))
+            first = e.status()["samples"]["active"]
+            offline.set()
+            self.assertTrue(wait_for(lambda: e.status()["samples"]["active"] is None, 25))
+            lost = e.status()["samples"]
+            self.assertFalse(lost["recording"])
+            offline.clear()
+            self.assertTrue(wait_for(lambda: e.status()["samples"]["recording"], 20))
+            resumed = e.status()["samples"]
+            self.assertNotEqual(first, resumed["active"])
+            self.assertGreater(resumed["sequence"], lost["sequence"])
+            self.assertEqual(len(resumed["values"]), 96)
+            self.assertGreaterEqual(seen.count("12089101e848002a"), 2)
+        finally:
+            e.stop_event.set()
+            supervisor.join(timeout=3)
+            offline.clear()
+            e._stop_logger()
+            stop.set()
+            responder.join(timeout=1)
+            os.close(slave)
+            os.close(master)
+
+    @unittest.skipUnless(EXE.exists(), "Build native Tuner first")
+    def test_logger_without_viewer_and_usb_replug(self):
+        master, slave = pty.openpty()
+        second_master, second_slave = pty.openpty()
+        stop = threading.Event()
+        seen, second_seen = [], []
+        responder = threading.Thread(target=ds2_responder, args=(master, stop, seen), daemon=True)
+        replacement = threading.Thread(target=ds2_responder, args=(second_master, stop, second_seen), daemon=True)
+        responder.start()
+        replacement.start()
+        e = self.engine
         a = Adapter("test", "PTY", os.ttyname(slave))
+        replugged = Adapter(a.key, a.label, os.ttyname(second_slave))
         e.exe, e.find = str(EXE.absolute()), lambda: [a]
         try:
+            e.choose(a.key)
             e.tick()
             self.assertTrue(wait_for(lambda: e.status()["samples"]["recording"]))
             e.find = lambda: []
@@ -133,17 +174,22 @@ class EngineTest(unittest.TestCase):
             self.assertEqual(e.owner, "waiting")
             self.assertIsNone(e.process)
             self.assertEqual(seen[-1], "120891002580002e")
-            e.find = lambda: [a]
+            e.find = lambda: [replugged]
             e.next_try = 0
             e.tick()
             self.assertTrue(wait_for(lambda: e.status()["samples"]["recording"]))
+            self.assertEqual(e.chosen, replugged)
+            self.assertIn("12050bb0ac", second_seen)
             self.assertEqual(len(self.lib.items("logs")["items"]), 2)
         finally:
             e._stop_logger()
             stop.set()
             responder.join(timeout=1)
+            replacement.join(timeout=1)
             os.close(slave)
             os.close(master)
+            os.close(second_slave)
+            os.close(second_master)
 
     @unittest.skipUnless(Path("/usr/bin/Xvnc").exists() and not Path("/tmp/.X11-unix/X43").exists(),
                          "Requires an unused test X server")

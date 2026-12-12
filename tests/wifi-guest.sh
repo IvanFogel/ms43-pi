@@ -44,7 +44,24 @@ ssh-keygen -q -t ed25519 -N '' -f /run/test-client
 install -d -o ms43pi -g ms43pi -m 700 /var/lib/ms43/admin/.ssh
 install -o ms43pi -g ms43pi -m 600 /run/test-client.pub /var/lib/ms43/admin/.ssh/authorized_keys
 echo "192.0.2.20 $(cat /run/ms43-ssh.pub)" >/run/known_hosts
-ap ssh -F /dev/null -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/known_hosts \
-    -o BatchMode=yes -o ConnectTimeout=30 -i /run/test-client ms43pi@192.0.2.20 \
-    'test "$(id -un)" = ms43pi && test ! -r /run/ms43-card/wifi.conf'
+check_wifi_login() {
+    ap ssh -F /dev/null -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/known_hosts \
+        -o BatchMode=yes -o ConnectTimeout=30 -i /run/test-client ms43pi@192.0.2.20 \
+        'test "$(id -un)" = ms43pi && test ! -r /run/ms43-card/wifi.conf'
+}
+check_wifi_login
+if ! grep -qw 'systemd.mask=ms43.service' /proc/cmdline; then
+    # A physical board also has a wired port even with the cable unplugged.
+    ip link add eth0 type veth peer name fixture
+    udevadm settle
+    for attempt in {1..20}; do
+        systemctl is-active --quiet ms43-ssh.socket && break
+        sleep 1
+    done
+    systemctl is-active --quiet ms43-ssh.socket
+    systemctl is-active --quiet ms43-wifi-ssh.socket
+    test "$(ss -H -lnt | wc -l)" = 2
+    check_wifi_login
+    echo MS43_DUAL_SOCKETS_OK
+fi
 echo MS43_WIFI_SSH_OK
