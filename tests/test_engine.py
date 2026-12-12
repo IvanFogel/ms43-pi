@@ -1,0 +1,137 @@
+import os
+from pathlib import Path
+import pty
+import shutil
+import socket
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+from ms43pi.activation import verdict
+from ms43pi.engine import Adapter, Engine, adapters, select
+from ms43pi.storage import Library
+from ms43pi.wire import exact
+from test_logger import EXE, ds2_responder
+
+
+def wait_for(predicate, seconds=10):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if predicate():
+            return True
+        time.sleep(.1)
+    return False
+
+
+class EngineTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.lib = Library(self.root / "data")
+        self.run = self.root / "run"
+        self.engine = Engine(self.lib, self.run, find=lambda: [])
+        self.engine.env.update(PYTHONPATH=str(Path("pi").absolute()), MS43_XSERVER="/usr/bin/Xvnc",
+                               __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json")
+        for key in ("WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER", "XDG_CURRENT_DESKTOP"):
+            self.engine.env.pop(key, None)
+
+    def test_select_unambiguous_adapters_with_no_serial(self):
+        tty = self.root / "tty"
+        device = self.root / "devices/usb1/1-2"
+        device.mkdir(parents=True)
+        for k, v in [("idVendor", "0403"), ("idProduct", "6001")]:
+            (device / k).write_text(v)
+        dev = self.root / "dev"
+        dev.mkdir()
+        (tty / "ttyUSB7").mkdir(parents=True)
+        (tty / "ttyUSB7/device").symlink_to(device)
+        (dev / "ttyUSB7").touch()
+        one, = adapters(tty, dev)
+        self.assertEqual(one.key, "0403:6001@1-2")
+        self.assertEqual(select([one], ""), one)
+        self.assertIsNone(select([one, one], ""))
+        self.assertIsNone(select([one], "missing"))
+        (device / "idProduct").write_text("ffff")
+        self.assertEqual(adapters(tty, dev), [])
+
+    def test_verification_does_not_trust_a_successful_load(self):
+        self.assertIsNone(verdict("Successfully loaded the new license"))
+        self.assertIsNone(verdict("License valid?"))
+        self.assertIsNone(verdict("License.lic"))
+        self.assertEqual(verdict("Licence is valid."), "activated")
+        self.assertEqual(verdict("License verified\nLicense is invalid!"), "rejected")
+
+    def test_direct_tuner_navigation_and_files(self):
+        for name in ("source.bin", "test.xdf", "new.bin"):
+            self.lib.path("files", name).touch()
+        refs = {k: {"area": "files", "name": n} for k, n in
+                zip(("bin", "xdf", "compare"), ("source.bin", "test.xdf", "new.bin"))}
+        command = self.engine._tune_command(dict(page="compare", **refs))
+        self.assertEqual(command["compare"], str(self.lib.path("files", "new.bin")))
+        self.assertRaises(ValueError, self.engine._tune_command, {"page": "arbitrary"})
+        self.assertRaises(ValueError, self.engine._tune_command, {"bin": refs["xdf"]})
+        self.assertRaises(ValueError, self.engine._tune_command, {"xdf": refs["xdf"]})
+
+    @unittest.skipUnless(EXE.exists(), "Build native Tuner first")
+    def test_logger_without_viewer_and_usb_replug(self):
+        master, slave = pty.openpty()
+        stop = threading.Event()
+        seen = []
+        responder = threading.Thread(target=ds2_responder, args=(master, stop, seen), daemon=True)
+        responder.start()
+        e = self.engine
+        a = Adapter("test", "PTY", os.ttyname(slave))
+        e.exe, e.find = str(EXE.absolute()), lambda: [a]
+        try:
+            e.tick()
+            self.assertTrue(wait_for(lambda: e.status()["samples"]["recording"]))
+            e.find = lambda: []
+            e.tick()
+            self.assertEqual(e.owner, "waiting")
+            self.assertIsNone(e.process)
+            self.assertEqual(seen[-1], "120891002580002e")
+            e.find = lambda: [a]
+            e.next_try = 0
+            e.tick()
+            self.assertTrue(wait_for(lambda: e.status()["samples"]["recording"]))
+            self.assertEqual(len(self.lib.items("logs")["items"]), 2)
+        finally:
+            e._stop_logger()
+            stop.set()
+            responder.join(timeout=1)
+            os.close(slave)
+            os.close(master)
+
+    @unittest.skipUnless(Path("/usr/bin/Xvnc").exists() and not Path("/tmp/.X11-unix/X43").exists(),
+                         "Requires an unused test X server")
+    def test_desktop_viewer_reconnect_and_exclusive_handover(self):
+        e = self.engine
+        fixture = self.root / "flasher-fixture"
+        fixture.write_text('#!/bin/sh\nwhile ! test -e "$MS43_RUNTIME/close"; do sleep .1; done\n')
+        fixture.chmod(0o700)
+        e.activation.executable = str(fixture)
+        try:
+            e.desktop("flashing", {})
+            proc = e.process
+            self.assertTrue(wait_for(e.rfb.is_socket))
+            for _ in range(2):
+                with socket.socket(socket.AF_UNIX) as viewer:
+                    viewer.settimeout(4)
+                    viewer.connect(str(e.rfb))
+                    self.assertTrue(exact(viewer, 12).startswith(b"RFB "))
+                self.assertIsNone(proc.poll())
+                e.tick()
+                self.assertIs(e.process, proc)
+            self.assertRaises(ValueError, e.desktop, "tuning", {})
+            self.assertRaises(ValueError, e.choose, "")
+            self.assertRaises(ValueError, e.request_shutdown)
+            self.assertEqual(e.owner, "flashing")
+        finally:
+            (e.run / "close").touch()
+            if e.process:
+                e.process.wait(timeout=10)
+                e.tick()
+        self.assertIsNone(e.process)

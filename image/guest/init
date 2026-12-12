@@ -1,0 +1,36 @@
+#!/bin/busybox sh
+# Disposable, networkless ARM64 builder. Devices are regular image files supplied by qemu.py.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+finish() {
+    sync
+    poweroff -f
+}
+trap finish EXIT
+set -eu
+for module in /modules/*.ko; do insmod "$module"; done
+for i in $(seq 1 50); do
+    test -b /dev/vda2 && test -b /dev/vdb && break
+    sleep .1
+done
+mkdir -p /root
+mount -t ext4 /dev/vda2 /root
+mount -t vfat -o iocharset=iso8859-1 /dev/vda1 /root/boot/firmware
+mount -t ext4 -o ro /dev/vdb /root/mnt
+for d in proc sys dev; do mount -o bind "/$d" "/root/$d"; done
+mkdir -p /dev/pts
+mount -t devpts devpts /root/dev/pts
+mount -t tmpfs tmpfs /root/run
+mount -t tmpfs tmpfs /root/tmp
+if test -b /dev/vda3; then
+    mkdir -p /root/var/lib/ms43
+    mount -t ext4 /dev/vda3 /root/var/lib/ms43
+fi
+chroot /root /bin/bash /mnt/setup.sh
+if test -b /dev/vda3; then umount /root/var/lib/ms43; fi
+umount /root/tmp /root/run /root/dev/pts /root/dev /root/sys /root/proc /root/mnt /root/boot/firmware /root
+sync
+echo MS43_GUEST_OK

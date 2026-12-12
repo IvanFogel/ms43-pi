@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Build a clean GPL-only export of Tuner v0.2.0, with the MS43 Pi integration."""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess as sp
+import tarfile
+
+from channels import ROOT, ADX, catalogue
+
+REV = "6152f7c83fd85b20de7371f29c10a096292617c9"
+URL = "https://github.com/raph559/MS43_TUNER.git"
+BUILD = ROOT / ".build"
+TREE = BUILD / "tuner"
+SRC = BUILD / "tuner-source"
+
+
+def run(*args, **kwargs):
+    return sp.run(args, check=True, **kwargs)
+
+
+def replace(path, old, new, count=1):
+    text = path.read_text()
+    if text.count(old) != count:
+        raise ValueError(f"Tuner source changed in {path.name}: {old[:36]}")
+    path.write_text(text.replace(old, new))
+
+
+def export():
+    if not (TREE / ".git").exists():
+        run("git", "clone", "--depth=1", "--branch", "v0.2.0", URL, TREE)
+    if run("git", "-C", TREE, "rev-parse", "HEAD", text=True, capture_output=True).stdout.strip() != REV:
+        raise ValueError("Wrong upstream revision")
+    if SRC.exists():
+        shutil.rmtree(SRC)
+    SRC.mkdir()
+    with sp.Popen(["git", "-C", TREE, "archive", REV, "src", "LICENSE", "NOTICE.md",
+                   "definitions/" + ADX, "definitions/*.json"], stdout=sp.PIPE) as archive:
+        with tarfile.open(fileobj=archive.stdout, mode="r|") as tf:
+            tf.extractall(SRC, filter="data")
+        if archive.wait():
+            raise ValueError("Export failed")
+    import json
+    if catalogue(SRC / "definitions" / ADX) != json.loads((ROOT / "pi/ms43pi/channels.json").read_text()):
+        raise ValueError("Run tools/channels.py after reviewing the ADX")
+    core = SRC / "src/MS43Logger.Core"
+    app = SRC / "src/MS43Logger.AvaloniaApp"
+    shutil.rmtree(SRC / "src/MS43Logger.Cli")
+    for variant in ["22", "25", "30"]:
+        replace(core / "BundledDefinitions.cs",
+                f'            ["b{variant}"] = "Siemens_MS43_Extended_Log_v2.9_M54B{variant}.adx",\n', '')
+    # Clock correction from the phone must never lengthen a timeout.
+    replace(core / "Ds2Session.cs", "DateTime.UtcNow.AddMilliseconds(expectedResponse.ListenTimeout)",
+            "Environment.TickCount64 + expectedResponse.ListenTimeout")
+    replace(core / "Ds2Session.cs", "DateTime.UtcNow <= deadline", "Environment.TickCount64 <= deadline", 3)
+    replace(core / "Ds2Session.cs", "DateTime deadline", "long deadline", 3)
+    vm = app / "MainWindowViewModel.cs"
+    replace(vm, '"b22", "b25", "b30", "ms43x"', '"ms43x"')
+    replace(vm, '_selectedVariant = "b30"', '_selectedVariant = "ms43x"')
+    replace(vm, 'ports ?? SerialPort.GetPortNames', 'ports ?? PiBridge.Ports')
+    replace(vm, "            WriteCsvRow(sample.Values, sample.Payload);",
+            "            PiBridge.Emit(sample);\n            WriteCsvRow(sample.Values, sample.Payload);")
+    replace(app / "MainWindow.axaml.cs", "await Shell.StartAsync();", "await PiBridge.Start(Shell);")
+    replace(app / "Program.cs", """public static void Main(string[] args) => BuildAvaloniaApp()
+        .StartWithClassicDesktopLifetime(args);""", """public static int Main(string[] args)
+    {
+        if (args is ["--record", var port]) return PiBridge.Record(port).GetAwaiter().GetResult();
+        if (args is ["--catalogue"]) return PiBridge.Describe();
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }""")
+    shutil.copyfile(ROOT / "logger/PiBridge.cs", app / "PiBridge.cs")
+    shutil.copyfile(ROOT / "logger/Directory.Build.props", SRC / "src/Directory.Build.props")
+    for folder in (app, core):
+        shutil.copyfile(ROOT / "logger" / (folder.name + ".lock.json"), folder / "packages.lock.json")
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", action="store_true", help="Also build native binaries for local tests")
+    args = parser.parse_args()
+    app = export()
+    for rid, dest in [("linux-arm64", "publish")] + ([("linux-x64", "host")] if args.host else []):
+        target = BUILD / dest
+        if target.exists():
+            shutil.rmtree(target)
+        run("dotnet", "restore", app, "--locked-mode")
+        run("dotnet", "publish", app, "-c", "Release", "--self-contained", "true", "-r", rid,
+            "--no-restore", "-o", target, "-p:DebugType=None", "-p:ContinuousIntegrationBuild=true",
+            "-p:PathMap=" + str(SRC) + "=/src")
+        for file in ("LICENSE", "NOTICE.md"):
+            shutil.copyfile(SRC / file, target / file)
+
+
+if __name__ == "__main__":
+    main()

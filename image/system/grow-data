@@ -1,0 +1,20 @@
+#!/bin/bash
+# Only grow the third, labelled partition on this card, in place.
+set -euo pipefail
+mountpoint -q /var/lib/ms43
+partition=$(readlink -f "$(findmnt -no SOURCE --target /var/lib/ms43)")
+[[ $(blkid -s LABEL -o value "$partition") == MS43DATA ]]
+case "$partition" in
+    /dev/mmcblk0p3) disk=/dev/mmcblk0 ;;
+    /dev/vda3) disk=/dev/vda ;;  # disposable ARM verification guest
+    *) exit 1 ;;
+esac
+test "$(blkid -s PARTUUID -o value "$partition")" = 0b2f08c5-03
+if [[ ! -e /var/lib/ms43/.expanded ]]; then
+    if ! grep -qw ms43.grow=0 /proc/cmdline && ! report=$(growpart "$disk" 3 2>&1); then
+        [[ $report == NOCHANGE:* ]] || { echo "$report" >&2; exit 1; }
+    fi
+    udevadm settle --timeout=10
+    resize2fs "$partition"
+    touch /var/lib/ms43/.expanded
+fi

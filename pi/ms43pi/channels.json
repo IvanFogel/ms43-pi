@@ -1,0 +1,770 @@
+[
+  {
+    "id": "N",
+    "title": "Engine Speed",
+    "unit": "rpm",
+    "low": 0.0,
+    "high": 8160.0,
+    "digits": 1
+  },
+  {
+    "id": "NIS",
+    "title": "Engine Speed Idle",
+    "unit": "rpm",
+    "low": 0.0,
+    "high": 8160.0,
+    "digits": 2
+  },
+  {
+    "id": "NPL",
+    "title": "Engine Speed Part",
+    "unit": "rpm",
+    "low": 0.0,
+    "high": 8160.0,
+    "digits": 2
+  },
+  {
+    "id": "NFL",
+    "title": "Engine Speed Full",
+    "unit": "rpm",
+    "low": 0.0,
+    "high": 8160.0,
+    "digits": 2
+  },
+  {
+    "id": "GEAR",
+    "title": "Current Gear (Calculated)",
+    "unit": "",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 1
+  },
+  {
+    "id": "VS",
+    "title": "Vehicle Speed",
+    "unit": "km/h",
+    "low": 0.0,
+    "high": 255.0,
+    "digits": 2
+  },
+  {
+    "id": "AMP",
+    "title": "Atmospheric Pressure",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAP",
+    "title": "Manifold Pressure",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE1",
+    "title": "Manifold Pressure VE 1",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE2",
+    "title": "Manifold Pressure VE 2",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE3",
+    "title": "Manifold Pressure VE 3",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE4",
+    "title": "Manifold Pressure VE 4",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE5",
+    "title": "Manifold Pressure VE 5",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE6",
+    "title": "Manifold Pressure VE 6",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE7",
+    "title": "Manifold Pressure VE 7",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "MAPVE8",
+    "title": "Manifold Pressure VE 8",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "TIA",
+    "title": "Intake Air Temperature",
+    "unit": "°C",
+    "low": -48.0,
+    "high": 142.5,
+    "digits": 2
+  },
+  {
+    "id": "TCO",
+    "title": "Coolant Temperature",
+    "unit": "°C",
+    "low": -48.0,
+    "high": 142.5,
+    "digits": 2
+  },
+  {
+    "id": "TOIL",
+    "title": "Oil Temperature",
+    "unit": "°C",
+    "low": -48.0,
+    "high": 155.0,
+    "digits": 2
+  },
+  {
+    "id": "TCOEX",
+    "title": "Radiator Outlet Temperature",
+    "unit": "°C",
+    "low": -48.0,
+    "high": 142.5,
+    "digits": 2
+  },
+  {
+    "id": "TQITQR",
+    "title": "Engine Torque",
+    "unit": "Nm",
+    "low": 0.0,
+    "high": 1023.0,
+    "digits": 2
+  },
+  {
+    "id": "ACTIVEVE",
+    "title": "Active VE Table",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFTI",
+    "title": "Engine Load Injection",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFTIIS",
+    "title": "Engine Load Injection Idle",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFTIPL",
+    "title": "Engine Load Injection Part",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFTIFL",
+    "title": "Engine Load Injection Full",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIGA",
+    "title": "Engine Load Ignition",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIGAIS",
+    "title": "Engine Load Ignition Idle",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIGAPL",
+    "title": "Engine Load Ignition Part",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIGAFL",
+    "title": "Engine Load Ignition Full",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIVVT",
+    "title": "Engine Load VANOS",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIVVTIS",
+    "title": "Engine Load VANOS Idle",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIVVTPL",
+    "title": "Engine Load VANOS Part",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFIVVTFL",
+    "title": "Engine Load VANOS Full",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMMV",
+    "title": "Engine Load MMV",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMMVIS",
+    "title": "Engine Load MMV Idle",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMMVPL",
+    "title": "Engine Load MMV Part",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMMVFL",
+    "title": "Engine Load MMV Full",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMES",
+    "title": "Engine Load MAF",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMESIS",
+    "title": "Engine Load MAF Idle",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMESPL",
+    "title": "Engine Load MAF Part",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAFMESFL",
+    "title": "Engine Load MAF Full",
+    "unit": "mg/stk",
+    "low": 0.0,
+    "high": 2798.0,
+    "digits": 2
+  },
+  {
+    "id": "MAF",
+    "title": "Mass Air Flow",
+    "unit": "kg/h",
+    "low": 0.0,
+    "high": 4096.0,
+    "digits": 2
+  },
+  {
+    "id": "LAM1",
+    "title": "Short Term Fuel Trim Bank 1",
+    "unit": "%",
+    "low": -50.0,
+    "high": 50.0,
+    "digits": 2
+  },
+  {
+    "id": "LAM2",
+    "title": "Short Term Fuel Trim Bank 2",
+    "unit": "%",
+    "low": -50.0,
+    "high": 50.0,
+    "digits": 2
+  },
+  {
+    "id": "TIADFAC1",
+    "title": "Long Term Fuel Trim Multiplicative Bank 1",
+    "unit": "%",
+    "low": -50.0,
+    "high": 50.0,
+    "digits": 2
+  },
+  {
+    "id": "TIADFAC2",
+    "title": "Long Term Fuel Trim Multiplicative Bank 2",
+    "unit": "%",
+    "low": -50.0,
+    "high": 50.0,
+    "digits": 2
+  },
+  {
+    "id": "TIADADD1",
+    "title": "Long Term Fuel Trim Additive Bank 1",
+    "unit": "ms",
+    "low": -131.0,
+    "high": 131.0,
+    "digits": 2
+  },
+  {
+    "id": "TIADADD2",
+    "title": "Long Term Fuel Trim Additive Bank 2",
+    "unit": "ms",
+    "low": -131.0,
+    "high": 131.0,
+    "digits": 2
+  },
+  {
+    "id": "TIBANK1",
+    "title": "Injection Time Bank 1",
+    "unit": "ms",
+    "low": 0.0,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "TIBANK2",
+    "title": "Injection Time Bank 2",
+    "unit": "ms",
+    "low": 0.0,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "TIAVG",
+    "title": "Injection Time Average",
+    "unit": "ms",
+    "low": 0.0,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "INJDC",
+    "title": "Fuel Injector Duty Cycle",
+    "unit": "%",
+    "low": 0.0,
+    "high": 100.0,
+    "digits": 2
+  },
+  {
+    "id": "PVS",
+    "title": "Accelerator Pedal Position",
+    "unit": "°PVS",
+    "low": 0.0,
+    "high": 120.0,
+    "digits": 2
+  },
+  {
+    "id": "TPS",
+    "title": "Throttle Body Position",
+    "unit": "°TPS",
+    "low": 0.0,
+    "high": 90.0,
+    "digits": 1
+  },
+  {
+    "id": "IGA1",
+    "title": "Ignition Angle Cyl 1",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGA2",
+    "title": "Ignition Angle Cyl 2",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGA3",
+    "title": "Ignition Angle Cyl 3",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGA4",
+    "title": "Ignition Angle Cyl 4",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGA5",
+    "title": "Ignition Angle Cyl 5",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGA6",
+    "title": "Ignition Angle Cyl 6",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAAVG",
+    "title": "Ignition Angle Average",
+    "unit": "°CRK",
+    "low": -23.625,
+    "high": 72.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNK1",
+    "title": "Knock Correction Cyl 1",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNK2",
+    "title": "Knock Correction Cyl 2",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNK3",
+    "title": "Knock Correction Cyl 3",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNK4",
+    "title": "Knock Correction Cyl 4",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNK5",
+    "title": "Knock Correction Cyl 5",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNK6",
+    "title": "Knock Correction Cyl 6",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "IGAKNKAVG",
+    "title": "Knock Correction Average",
+    "unit": "°CRK",
+    "low": -48.0,
+    "high": 48.0,
+    "digits": 2
+  },
+  {
+    "id": "CAMAVIN",
+    "title": "VANOS Angle Intake",
+    "unit": "°CRK",
+    "low": 60.0,
+    "high": 156.0,
+    "digits": 2
+  },
+  {
+    "id": "CAMAVEX",
+    "title": "VANOS Angle Exhaust",
+    "unit": "°CRK",
+    "low": -156.0,
+    "high": -60.0,
+    "digits": 2
+  },
+  {
+    "id": "ISAPWMIS",
+    "title": "Idle PWM",
+    "unit": "%",
+    "low": 0.0,
+    "high": 200.0,
+    "digits": 2
+  },
+  {
+    "id": "ISAPWMISA",
+    "title": "Idle Actuator PWM",
+    "unit": "%",
+    "low": 0.0,
+    "high": 100.0,
+    "digits": 2
+  },
+  {
+    "id": "BCDC",
+    "title": "Boost Controller Duty Cycle",
+    "unit": "%",
+    "low": 0.0,
+    "high": 100.0,
+    "digits": 2
+  },
+  {
+    "id": "MAPREQ",
+    "title": "Manifold Pressure Request",
+    "unit": "kPa",
+    "low": 0.0,
+    "high": 543.426025,
+    "digits": 2
+  },
+  {
+    "id": "VB",
+    "title": "Battery Voltage",
+    "unit": "V",
+    "low": 0.0,
+    "high": 26.0,
+    "digits": 2
+  },
+  {
+    "id": "RONADFAC",
+    "title": "RON Adaptation Factor",
+    "unit": "%",
+    "low": 0.0,
+    "high": 100.0,
+    "digits": 2
+  },
+  {
+    "id": "FFBLEND",
+    "title": "Flex Fuel Blending Percentage",
+    "unit": "%",
+    "low": 0.0,
+    "high": 100.0,
+    "digits": 2
+  },
+  {
+    "id": "AFTARGET",
+    "title": "Air Fuel Ratio Target",
+    "unit": "AFR",
+    "low": 0.0,
+    "high": 25.5,
+    "digits": 2
+  },
+  {
+    "id": "LSDOWNINPUT1",
+    "title": "Downstream Lambda Sensor Input Bank 1",
+    "unit": "V",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 2
+  },
+  {
+    "id": "LSDOWNINPUT2",
+    "title": "Downstream Lambda Sensor Input Bank 2",
+    "unit": "V",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 2
+  },
+  {
+    "id": "DTMLINPUT",
+    "title": "DTML Input",
+    "unit": "V",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 2
+  },
+  {
+    "id": "FUCINPUT",
+    "title": "Fuel Cap Input",
+    "unit": "V",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 2
+  },
+  {
+    "id": "TEGUPINPUT2",
+    "title": "Upstream EGT Input Bank 2",
+    "unit": "V",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 2
+  },
+  {
+    "id": "TEGDOWNINPUT2",
+    "title": "Downstream EGT Input Bank 2",
+    "unit": "V",
+    "low": 0.0,
+    "high": 5.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTIS",
+    "title": "LUT Idle",
+    "unit": "",
+    "low": 0.0,
+    "high": 3.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTPL",
+    "title": "LUT Part Load",
+    "unit": "",
+    "low": 0.0,
+    "high": 3.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTFL",
+    "title": "LUT Full Load",
+    "unit": "",
+    "low": 0.0,
+    "high": 3.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTVE1",
+    "title": "LUT VE Table 1",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTVE2",
+    "title": "LUT VE Table 2",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTVE3",
+    "title": "LUT VE Table 3",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "XVE4",
+    "title": "LUT VE Table 4",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "XVE5",
+    "title": "LUT VE Table 5",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTVE6",
+    "title": "LUT VE Table 6",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTVE7",
+    "title": "LUT VE Table 7",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  },
+  {
+    "id": "LUTVE8",
+    "title": "LUT VE Table 8",
+    "unit": "",
+    "low": 0.0,
+    "high": 8.0,
+    "digits": 2
+  }
+]

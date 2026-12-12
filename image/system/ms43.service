@@ -1,0 +1,40 @@
+[Unit]
+Description=MS43 offline logger and Android link
+Requires=ms43-provision.service
+Wants=bluetooth.service
+After=ms43-provision.service dbus.service
+RequiresMountsFor=/var/lib/ms43 /var/lib/ms4x-flasher
+StartLimitIntervalSec=0
+
+[Service]
+User=ms43
+Group=ms43
+SupplementaryGroups=dialout bluetooth
+WorkingDirectory=/opt/ms43
+Environment=HOME=/var/lib/ms43/home
+Environment=XAUTHORITY=/run/ms43/Xauthority
+Environment=DISPLAY=:43
+Environment=PYTHONPATH=/opt/ms43
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=LANG=C.UTF-8
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+RuntimeDirectory=ms43
+RuntimeDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 -m ms43pi
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ReadWritePaths=/var/lib/ms43 /var/lib/ms4x-flasher /var/log/ms4x-flasher /run/ms43
+RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH AF_NETLINK
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

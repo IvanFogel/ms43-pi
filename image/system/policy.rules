@@ -1,0 +1,8 @@
+polkit.addRule(function(action, subject) {
+    if (subject.user == "ms43" &&
+        (action.id == "org.freedesktop.timedate1.set-time" ||
+         action.id == "org.freedesktop.login1.power-off" ||
+         action.id == "org.freedesktop.login1.power-off-multiple-sessions")) {
+        return polkit.Result.YES;
+    }
+});

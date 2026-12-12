@@ -1,0 +1,19 @@
+[Unit]
+Description=Prepare persistent MS43 Pi state
+RequiresMountsFor=/boot/firmware /var/lib/ms43
+Before=bluetooth.service ms43.service
+After=local-fs.target
+ConditionPathIsMountPoint=/var/lib/ms43
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=ms43-card
+RuntimeDirectoryMode=0750
+Group=ms43
+ExecStart=/usr/local/lib/ms43/grow-data
+ExecStart=/usr/bin/python3 -B /usr/local/lib/ms43/provision.py
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

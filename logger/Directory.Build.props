@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <RuntimeIdentifiers>linux-arm64;linux-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+</Project>
