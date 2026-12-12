@@ -161,11 +161,12 @@ def imager(path):
     if not path:
         path = shutil.which("rpi-imager-cli") or shutil.which("rpi-imager")
         if not path and sys.platform == "win32":
-            for folder in ("ProgramFiles", "ProgramFiles(x86)"):
-                candidate = Path(os.environ.get(folder, "C:/Program Files")) / "Raspberry Pi Imager/rpi-imager.exe"
-                if candidate.is_file():
-                    path = str(candidate)
-                    break
+            # Imager 2.0.12 installs outside PATH and uses a different folder from older builds.
+            roots = (os.environ.get(key) for key in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"))
+            candidates = (Path(root) / folder / "rpi-imager.exe"
+                          for root in roots if root and Path(root).is_absolute()
+                          for folder in ("Raspberry Pi Ltd/Imager", "Raspberry Pi Imager"))
+            path = next((exe for exe in candidates if exe.is_file()), None)
     if not path or not Path(path).is_file():
         raise ValueError("Install Raspberry Pi Imager, or use --imager with its full path")
     path = Path(path).resolve()

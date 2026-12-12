@@ -146,6 +146,23 @@ class InstallerTest(unittest.TestCase):
             self.assertRaises(ValueError, choose, value)
         self.assertRaises(ValueError, install.choose_size, "auto", 42, 0)
 
+    def test_find_windows_imager_outside_path(self):
+        folders = {"ProgramFiles": str(self.work / "Program Files"),
+                   "ProgramFiles(x86)": str(self.work / "Program Files (x86)"),
+                   "ProgramW6432": str(self.work / "Native apps")}
+        with patch.object(install.sys, "platform", "win32"), patch.dict(install.os.environ, folders), \
+                patch.object(install.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(ValueError, "--imager"):
+                install.imager(None)
+            for root in folders.values():
+                for folder in ("Raspberry Pi Ltd/Imager", "Raspberry Pi Imager"):
+                    with self.subTest(root=root, folder=folder):
+                        exe = Path(root) / folder / "rpi-imager.exe"
+                        exe.parent.mkdir(parents=True)
+                        exe.touch()
+                        self.assertEqual(install.imager(None), [str(exe.resolve()), "--cli"])
+                        exe.unlink()
+
     @patch.object(install.sys, "platform", "linux")
     @patch.object(install.os, "geteuid", return_value=1000)
     def test_confirmation_revalidation_and_imager_verify(self, uid):

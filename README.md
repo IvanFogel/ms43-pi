@@ -78,7 +78,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Install-MS43Pi.p
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Install-MS43Pi.ps1
 ```
 
-When necessary, specify the installed executable with `--imager "C:\Program Files\Raspberry Pi Imager\rpi-imager.exe"`. The installer and Imager each check the target. If either rejects it, check the SD-Card lock, reinsert the reader and run `--list` again. Keep Imager's system-drive protection enabled.
+When necessary, specify the installed executable with `--imager "C:\Program Files\Raspberry Pi Ltd\Imager\rpi-imager.exe"`. The installer and Imager each check the target. If either rejects it, check the SD-Card lock, reinsert the reader and run `--list` again. Keep Imager's system-drive protection enabled.
 
 ### Choose a size
 

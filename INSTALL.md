@@ -117,7 +117,7 @@ See the [default SSH login](README.md#default-ssh-login). Use a trusted network 
 | Symptom | Check |
 |---|---|
 | The SD-Card is absent or protected | Check the lock, reinsert the reader and run `--list`. On Linux unmount all SD-Card partitions first. Keep Imager’s system-drive checks enabled. |
-| Imager cannot be found | Add `--imager "full path to the executable"`. On Windows, look for `C:\Program Files\Raspberry Pi Imager\rpi-imager.exe`. |
+| Imager cannot be found | Add `--imager "full path to the executable"`. On Windows, look for `C:\Program Files\Raspberry Pi Ltd\Imager\rpi-imager.exe`. |
 | The Pi is missing from Bluetooth | Stay near the Pi. If the initial pairing window expired, restart the idle Pi to reopen it. A screen on the Pi is unnecessary. |
 | **Connect securely** stays grey | The app needs both a code and a matching **paired** device. Confirm the bond in Android, return to Settings, tap Refresh and select the name from this SD-Card. |
 | The old pairing stopped working after reimaging | Forget the old Pi in the app and Android Bluetooth settings. Pair the new device using its new code. |
