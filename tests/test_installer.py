@@ -74,6 +74,65 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(card.path, r"\\.\PhysicalDrive7")
         self.assertEqual(card.size, 2_000_000_000)
 
+    def test_linux_reports_why_a_removable_card_is_missing(self):
+        card = dict(path="/dev/sdz", model="Reader", type="disk", ro=False, rm=True, size=7_948_206_080,
+                    tran="usb", mountpoints=[None], **{"disk-seq": 17})
+        with patch.object(install.sys, "platform", "linux"), patch.object(install.sp, "run") as run:
+            run.return_value.returncode = 0
+            for change, expected in [
+                (dict(ro=True, size=125_829_120_000), "write-protected"),
+                (dict(size=0, ro=True), "zero bytes"),
+                (dict(size=1604*MIB-1), "too small"),
+                (dict(children=[dict(type="part", ro=False, mountpoints=["/media/card"])]), "mounted"),
+                (dict(children=[dict(type="crypt", ro=False, mountpoints=[])]), "in use"),
+            ]:
+                with self.subTest(change=change):
+                    run.return_value.stdout = json.dumps({"blockdevices": [
+                        dict(card, rm=False, path="/dev/sda", ro=True), dict(card, **change)
+                    ]}).encode()
+                    notes = set()
+                    self.assertEqual(install.drives(1604*MIB, notes), [])
+                    self.assertEqual(len(notes), 1)
+                    self.assertIn(expected, notes.pop().lower())
+                    self.assertIn("--all", run.call_args.args[0])
+
+    def test_windows_reports_only_removable_media_and_preserves_choice(self):
+        card = dict(number=7, name="Card", size=2_000_000_000, removable=True, bus="USB", fingerprint="slot42",
+                    system=False, boot=False, readonly=False, offline=False)
+        disks = [dict(card, number=0, system=True, readonly=True), dict(card, number=1, removable=False, size=0),
+                 dict(card, number=2, size=1_000_000_000), card]
+        with patch.object(install.sys, "platform", "win32"), patch.object(install.sp, "check_output") as run:
+            run.return_value = json.dumps(disks).encode()
+            notes = set()
+            self.assertEqual(install.drives(1604*MIB, notes), list(install.windows_candidates([card])))
+            self.assertEqual(len(notes), 1)
+            self.assertIn("too small", notes.pop().lower())
+            run.return_value = json.dumps([dict(card, readonly=True), dict(card, size=0)]).encode()
+            self.assertEqual(install.drives(1604*MIB, notes), [])
+            self.assertEqual(len(notes), 2)
+            self.assertIn("write-protected", " ".join(notes).lower())
+            self.assertIn("zero bytes", " ".join(notes).lower())
+
+    def test_list_explains_write_lock_without_selecting_media(self):
+        card = dict(path="/dev/sdz", model="Reader", type="disk", ro=True, rm=True, size=125_829_120_000,
+                    tran="usb", mountpoints=[None], **{"disk-seq": 19})
+        (self.work / "image.json").write_text(json.dumps({"size": 1604*MIB}))
+        output = io.StringIO()
+        with patch.object(install.sys, "platform", "linux"), patch.object(install.sys, "argv", ["install", "--list"]), \
+                patch.object(install, "ROOT", self.work), patch.object(install.sp, "run") as run, \
+                patch.object(install, "write") as write, patch.object(install, "package_for") as package, \
+                redirect_stdout(output):
+            run.return_value.returncode = 0
+            run.return_value.stdout = json.dumps({"blockdevices": [card]}).encode()
+            install.main()
+            write.assert_not_called()
+            package.assert_not_called()
+        message = output.getvalue().lower()
+        self.assertIn("write-protected", message)
+        self.assertIn("1,604 mib", message)
+        self.assertNotIn("unmount", message)
+        self.assertNotIn("/dev/sdz", message)
+
     def test_capacity_limits_and_interactive_selection(self):
         def choose(value, answer=""):
             return install.choose_size(value, 1556*MIB, 1968*MIB+99, lambda _: answer)

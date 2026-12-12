@@ -48,7 +48,7 @@ The installer calculates the lower and upper limits from the actual image and de
 - `--dry-run` prepares and verifies a temporary copy without a target, displays no usable credentials and discards it. Example on Linux, `./install-ms43pi.sh --dry-run --size-mib min --no-flasher`.
 - By default the installer fetches the official MS4X Flasher separately. For offline preparation, supply `--flasher-deb /path/to/ms4x-flasher_1.6.1_amd64.deb` using [the publisher's file](https://github.com/ms4x-net/ms4x_flasher/releases/tag/v1.6.1). The installer checks the package hash. The ARM-labelled Linux downloads we inspected contained the same x86-64 executable. This image runs the unchanged program with a private compatibility runtime. Cold start can take time.
 - `--no-flasher` skips the optional download. Logging, dashboard, files and Tuning remain available. Adding Flasher later requires fresh card preparation. Back up files first.
-- A zero-byte or missing drive cannot be imaged. Check that the reader supports the card type. The tool will never choose a target automatically.
+- Run with `--list` to check the minimum size and see why a detected card was skipped. Leave write protection on during backup. For installation, unlock and reinsert the card and unmount its partitions on Linux. If a reader reports zero bytes, check that it supports the card type. The tool never chooses a target automatically.
 
 ## Pair offline
 

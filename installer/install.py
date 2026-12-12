@@ -42,45 +42,80 @@ class Drive:
         return f"{self.path}   {clean(self.model)}   {self.size / 1e9:.1f} GB"
 
 
-def linux_candidates(data):
+def writable_media(size, readonly, notes):
+    if not size:
+        notes.add("A reader reports zero bytes. Check the card or try a compatible reader.")
+    elif readonly is True:
+        notes.add("A card is write-protected. Keep it locked during backup. For installation, unlock and reinsert it.")
+    elif readonly is False:
+        return True
+    return False
+
+
+def linux_candidates(data, notes=None):
+    notes = set() if notes is None else notes
+
     def idle(disk):
         return (disk.get("type") in ("disk", "part") and disk.get("ro") is False
                 and "mountpoints" in disk and not any(disk.get("mountpoints") or [])
                 and all(idle(child) for child in disk.get("children", [])))
+
     for disk in data["blockdevices"]:
         path = disk["path"]
-        if (disk["type"] == "disk" and disk.get("rm") is True and idle(disk)
+        if (disk["type"] == "disk" and disk.get("rm") is True
                 and re.fullmatch(r"/dev/(?:sd[a-z]+|mmcblk[0-9]+)", path)
-                and (disk.get("tran") in ("usb", "mmc") or path.startswith("/dev/mmcblk"))
-                and (disk.get("disk-seq") or disk.get("serial") or disk.get("wwn"))):
+                and (disk.get("tran") in ("usb", "mmc") or path.startswith("/dev/mmcblk"))):
+            if not writable_media(disk.get("size"), disk.get("ro"), notes):
+                continue
+            if not idle(disk):
+                notes.add("A card is mounted or in use. Close any open files and unmount its partitions.")
+                continue
+            if not (disk.get("disk-seq") or disk.get("serial") or disk.get("wwn")):
+                notes.add("A reader provides no stable device identity. Try another reader.")
+                continue
             ident = [disk.get(field) for field in ("maj:min", "disk-seq", "serial", "wwn", "ptuuid")]
             yield Drive(path, disk.get("model") or "Removable SD", int(disk["size"]), json.dumps(ident))
 
 
-def windows_candidates(data):
+def windows_candidates(data, notes=None):
+    notes = set() if notes is None else notes
     for disk in data:
         if (disk["bus"] in ("SD", "USB") and disk["removable"] is True
-                and all(disk[field] is False for field in ("system", "boot", "readonly", "offline"))
+                and all(disk[field] is False for field in ("system", "boot", "offline"))
                 and type(disk["number"]) is int and disk["number"] >= 0
+                and writable_media(disk.get("size"), disk.get("readonly"), notes)
                 and disk["fingerprint"].strip("| ")):
             path = "\\\\.\\PhysicalDrive" + str(disk["number"])
             yield Drive(path, disk["name"] or "Removable SD", int(disk["size"]), disk["fingerprint"])
 
 
-def drives(size):
+def drives(size, notes=None):
+    notes = set() if notes is None else notes
     if sys.platform == "win32":
         command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", str(HERE / "drives.ps1")]
+        raw = sp.check_output(command)
         parse = windows_candidates
     elif sys.platform.startswith("linux"):
         columns = "NAME,PATH,TYPE,RM,RO,SIZE,TRAN,SERIAL,MODEL,WWN,MAJ:MIN,MOUNTPOINTS,PTUUID"
-        command = ["lsblk", "--json", "--bytes", "--output", columns + ",DISK-SEQ"]
-        if sp.run(command, capture_output=True).returncode:
+        # Empty card slots are hidden unless lsblk receives --all.
+        command = ["lsblk", "--all", "--json", "--bytes", "--output", columns + ",DISK-SEQ"]
+        result = sp.run(command, capture_output=True)
+        if result.returncode:
             command[-1] = columns
+            raw = sp.check_output(command)
+        else:
+            raw = result.stdout
         parse = linux_candidates
     else:
         raise ValueError("This installer supports Windows and Linux")
-    data = json.loads(sp.check_output(command).decode("utf-8-sig"))
-    return [d for d in parse(data) if d.size >= size]
+    data = json.loads(raw.decode("utf-8-sig"))
+    options = []
+    for drive in parse(data, notes):
+        if drive.size >= size:
+            options.append(drive)
+        else:
+            notes.add("A card is too small for this image. Use a larger card.")
+    return options
 
 
 def package_for(args):
@@ -213,12 +248,19 @@ def main():
     if sys.version_info < (3, 11):
         raise ValueError("Python 3.11 or later is required")
     manifest = json.loads((ROOT / "image.json").read_text(encoding="utf-8"))
-    options = drives(manifest["size"])
+    notes = set()
+    options = drives(manifest["size"], notes)
+    minimum_mib = (manifest["size"] + (1 << 20) - 1) >> 20
+    print(f"This build requires at least {minimum_mib:,} MiB.")
     print("Eligible removable drives")
     for number, item in enumerate(options, 1):
         print(f"  {number}. {item}")
     if not options:
-        print("None. On Linux, unmount the removable card's filesystems and retry.")
+        print("  None." if notes else "  None. Check the reader and insert a removable card.")
+    if notes:
+        print("Skipped removable media")
+        for note in sorted(notes):
+            print(" ", note)
     if args.list:
         return
     if not args.dry_run:
