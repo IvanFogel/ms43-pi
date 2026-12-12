@@ -1,4 +1,3 @@
 #!/bin/sh
 set -eu
-cd -- "$(dirname -- "$0")"
-exec python3 -I installer/install.py "$@"
+exec python3 -I -B "$(dirname -- "$0")/installer/install.py" "$@"

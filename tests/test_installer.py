@@ -27,6 +27,25 @@ class InstallerTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux shell launcher")
+    def test_launcher_preserves_relative_paths_and_leaves_kit_clean(self):
+        root = self.work / "extracted kit"
+        script = root / "install-ms43pi.sh"
+        installer = root / "installer"
+        installer.mkdir(parents=True)
+        shutil.copyfile(Path(install.ROOT) / script.name, script)
+        (installer / "dependency.py").write_text("value = 7\n")
+        (installer / "install.py").write_text(
+            "import sys, pathlib\n"
+            "sys.path.insert(0, str(pathlib.Path(__file__).parent))\n"
+            "import dependency\n"
+            "assert sys.flags.isolated and dependency.value == 7\n"
+            "assert sys.argv[1:] == ['--flasher-deb', 'my package.deb']\n"
+            "assert pathlib.Path(sys.argv[2]).read_bytes() == b'fixture'\n")
+        (self.work / "my package.deb").write_bytes(b"fixture")
+        sp.run(["sh", script, "--flasher-deb", "my package.deb"], cwd=self.work, check=True)
+        self.assertFalse((installer / "__pycache__").exists())
+
     def test_linux_excludes_internal_busy_readonly_unidentified_and_virtual(self):
         safe = dict(path="/dev/sdz", model="Card", type="disk", ro=False, rm=True, size=2000000000,
                     tran="usb", mountpoints=[None], **{"maj:min": "8:48", "disk-seq": 17})

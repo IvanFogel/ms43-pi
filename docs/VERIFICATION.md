@@ -23,7 +23,7 @@ A test run with multithreaded CPU emulation stopped in early Linux startup, befo
 
 See [build instructions](BUILD.md) for the unit, decoder, APK and boot commands. The tests inject a disposable boot script into a copy of the blank image. QEMU's raspi3b model lacks the onboard Bluetooth controller and watchdog. The harness disables those nodes only in its test device tree. The distributed boot files are unchanged.
 
-The host suite passed 37 tests including rejection of a personalized base card and a mismatch at the very last written byte. Six Android unit tests passed. Three clean Android builds using the same development signing key produced identical APKs. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
+The host suite covers installer paths, rejection of a personalized base card and a mismatch at the very last written byte. Six Android unit tests passed. Three clean Android builds using the same development signing key produced identical APKs. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
 
 ### Linux imaging
 
