@@ -43,6 +43,18 @@ internal fun readPower(info: JSONObject?) = Power(
     limitMHz = info?.optInt("cpuLimitMHz", 0)?.takeIf { it > 0 }
 )
 
+internal data class Release(val label: String, val trial: Boolean)
+
+internal fun readRelease(info: JSONObject?): Release? {
+    val version = info?.opt("version") as? String ?: return null
+    val trial = info.opt("trial") as? Boolean ?: return null
+    return when {
+        version == "factory" -> Release("Factory image", trial)
+        version.matches(Regex("[a-f0-9]{40}")) -> Release(version.take(10), trial)
+        else -> null
+    }
+}
+
 internal data class Licence(val state: String = "awaiting", val id: String? = null,
                             val staged: Boolean = false, val available: Boolean = false,
                             val hint: String = "", val checking: Boolean = false)
@@ -56,6 +68,7 @@ internal data class Pi(
     val history: List<Sample> = emptyList(), val sampleTime: Long? = null,
     val wiredAddress: String = "", val sshFingerprint: String = "",
     val power: Power = Power(),
+    val release: Release? = null,
     val sequence: Long = -1L
 ) {
     fun age(now: Long): Long? = sampleTime?.let { (now - it).coerceAtLeast(0) }
@@ -217,6 +230,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
                 warning = disk.getBoolean("warning"), uptime = info.getLong("uptime"),
                 selected = info.getString("selected"),
                 power = readPower(info.optJSONObject("power")),
+                release = readRelease(info.optJSONObject("release")),
                 wiredAddress = ssh?.optString("address").orEmpty(),
                 sshFingerprint = ssh?.optString("fingerprint").orEmpty(),
                 adapters = info.getJSONArray("adapters").objects().map { Adapter(it.getString("key"), it.getString("label")) },

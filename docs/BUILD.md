@@ -44,6 +44,7 @@ python3 tools/boot_test.py --size-mib min
 python3 tools/boot_test.py --size-mib auto --flasher-deb /absolute/path/to/ms4x-flasher_1.6.1_amd64.deb
 python3 tools/boot_test.py --size-mib 1792
 python3 tools/ssh_test.py
+python3 tools/update_test.py
 ```
 
 1. The input list in `image/fetch.py` pins the [2026-12-11 Raspberry Pi OS Lite 64-bit image](https://downloads.raspberrypi.com/raspios_lite_arm64/images/raspios_lite_arm64-2026-12-11/), its expanded SHA-256, a temporary builder kernel and BusyBox. The two lock files in `image/` pin the Debian packages by URL and SHA-256. A changed input causes a hard failure. Keep the verified cache if mirrors retire a version.
@@ -53,6 +54,27 @@ python3 tools/ssh_test.py
 5. On first boot the Pi creates a per-card Ed25519 host key and an independent `ms43pi` home. The [systemd socket](https://manpages.debian.org/trixie/systemd/systemd.socket.5.en.html) binds only to `eth0` and starts [OpenSSH in inetd mode](https://manpages.debian.org/trixie/openssh-server/sshd.8.en.html) per connection. The Ethernet profile ignores DHCP gateways, DNS and NTP. The logger keeps its separate service account and network restrictions.
 
 The recipe fixes inputs and layout. Filesystem identifiers, build timestamps, signatures and compression can differ across builds. The checksums describe a particular output. Rebuild and retest after changes. Each prepared card deliberately has its own hash. For an APK rebuild from the source archive, put the bundled noVNC tarball at `.build/novnc.tgz` and use the same toolchain and signing identity. Use a clean build to avoid incremental DEX differences.
+
+## Signed Ethernet updates
+
+The first image build creates a dedicated Ed25519 signing key at `$XDG_STATE_HOME/ms43-pi/signing/update-ed25519.key`, normally under `~/.local/state`. Keep that directory private and make a secure backup outside the repository. The Pi receives the public key in `MS43UP.PY`. A builder without the original key cannot sign updates for those cards. The SSH host key, Android signing key, Bluetooth pairing code and update key have different roles.
+
+On a clean checkout, build the ARM64 Tuner as above. These commands create and stage the update.
+
+```sh
+python3 image/update_release.py
+./update-ms43pi.sh 192.0.2.1 --package out/MS43-Pi.ms43
+```
+
+Replace the example address with the wired address from Android Settings. This produces the same application package as the full kit. The standalone command refuses to create a replacement key. Use the [update procedure](../README.md#update-the-pi-over-ethernet) to restart and confirm. Use `python3 tools/update_test.py --kit dist/MS43-Pi-dev` to test the packaged client and signed file in an isolated virtual Pi. The test only connects to a loopback port forwarded to a disposable virtual Ethernet adapter.
+
+The loader verifies the Ed25519 signature before opening the ZIP, checks the Tuner runtime manifest hash and restricts extracted files to the project code. It stages on the writable data partition, preserves the recording reserve and checks the package again on every boot. The provision unit applies it to the RAM overlay before the logger starts. A trial records its boot ID before any new code runs. Confirmation checks the marker, boot ID, logger, login service and wired SSH socket. The previously confirmed package stays available for rollback. An unsuccessful trial reverts on the next boot. The original SquashFS system remains available even if a stored release is corrupted.
+
+Changes to the kernel, operating system, updater, SSH configuration, bundled runtime or official Flasher need a new image or a separately reviewed migration. Full kit assembly compares the loader and build public key to the actual boot partition before packaging.
+
+### Original Ethernet development image
+
+Only the old `77369a2` card requires a one-time migration for this deployment. `tools/bootstrap_updates.py` checks the original provision service, mount layout, card identity, exact boot line, voltage sensor and idle state. It defaults to a dry run. The applied migration saves the original boot line in the root-only update directory, verifies the loader and appends a boot hook within the original sector before returning the FAT partition to read-only mode. The hook passes a [systemd boot credential](https://manpages.debian.org/trixie/systemd/systemd.1.en.html) containing a [service drop-in](https://manpages.debian.org/trixie/systemd/systemd-debug-generator.8.en.html) for the existing provision service. The command line contains no signing secret. Normal updates never remount FAT. Test the migration with `python3 tools/update_test.py --legacy /path/to/blank-77369a2.img`. The harness requires the exact unpersonalized image hash.
 
 ## Pi 3B+ fault handling
 

@@ -18,6 +18,8 @@ from tuner import REV as TUNER_REV
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
+sys.path.insert(0, str(ROOT))
+from image import update_release
 from seed import BootVolume, CAPACITY, PLACEHOLDER
 
 BUILD = ROOT / ".build"
@@ -51,7 +53,9 @@ def check_blank(raw):
         cmdline = fat.read(b"CMDLINE TXT")
         if (fat.read(b"MS43    DAT") != bytes(CAPACITY) or cmdline.count(PLACEHOLDER) != 1
                 or b"ms43.grow=1" not in cmdline or b"ms43.test" in cmdline
-                or any(key in fat.files for key in (b"CHECK   SH ", b"FIXTURE PY ", b"SSH        "))):
+                or b"systemd.set_credential" in cmdline
+                or any(key in fat.files for key in (b"CHECK   SH ", b"FIXTURE PY ", b"SSH        ",
+                                                    b"ENROLL  PY ", b"LOADER  PY "))):
             raise ValueError("Refusing to ship a provisioned card or test fixture")
     return partitions
 
@@ -211,6 +215,7 @@ def copy_notices(root):
 def assemble(root, commit):
     root.mkdir()
     for name in ["README.md", "Install-MS43Pi.ps1", "install-ms43pi.sh", "installer/install.py",
+                 "Update-MS43Pi.ps1", "update-ms43pi.sh", "installer/update.py",
                  "installer/drives.ps1", "installer/qrcodegen.py", "installer/seed.py",
                  "docs/BUILD.md", "docs/VERIFICATION.md", "notices/THIRD_PARTY.md", "notices/Apache-2.0.txt"]:
         path = root / name
@@ -234,10 +239,17 @@ def assemble(root, commit):
     notices = copy_notices(root)
     raw, xz = OUT / "ms43pi.img", OUT / "ms43pi.img.xz"
     partitions = check_blank(raw)
+    key = update_release.signer(create=False)
+    with raw.open("rb") as image:
+        if BootVolume(image).read(b"MS43UP  PY ") != update_release.loader(key):
+            raise ValueError("Loader or update signing key differs from the built card")
+    package = root / update_release.NAME
+    package.write_bytes(update_release.release(key, commit))
     check_empty_data(raw, partitions[2])
     check_os(raw, partitions, notices)
     manifest = image_manifest(raw, xz)
-    manifest.update({"sourceRevision": commit, "tunerRevision": TUNER_REV, "apkSha256": sha(apk)})
+    manifest.update({"sourceRevision": commit, "tunerRevision": TUNER_REV, "apkSha256": sha(apk),
+                     "updateSha256": sha(package)})
     (root / "image.json").write_text(json.dumps(manifest, indent=2) + "\n")
     shutil.copyfile(xz, root / xz.name)
     if sha(root / xz.name) != manifest["sha256"]:

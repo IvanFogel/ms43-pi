@@ -21,6 +21,7 @@ local.properties
 *.env
 .env*
 *.key
+*.ms43
 *.pem
 *.py[cod]
 __pycache__/

@@ -1,7 +1,7 @@
 # Non-destructive fixture. No Windows Storage cmdlet below reaches a device.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-foreach ($file in 'Install-MS43Pi.ps1', 'installer/drives.ps1') {
+foreach ($file in 'Install-MS43Pi.ps1', 'Update-MS43Pi.ps1', 'installer/drives.ps1') {
     $tokens = $null
     $errors = $null
     $filePath = Join-Path $root $file

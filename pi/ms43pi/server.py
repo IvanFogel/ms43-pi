@@ -5,6 +5,7 @@ import ipaddress
 import json
 import logging
 from pathlib import Path
+import re
 import socket
 import subprocess as sp
 import threading
@@ -57,6 +58,19 @@ def wired_login():
     return result
 
 
+def running_release(marker=Path("/run/ms43-release.json")):
+    """A missing marker is normal on images predating signed updates."""
+    try:
+        info = json.loads(marker.read_text())
+        if (isinstance(info, dict) and isinstance(info.get("version"), str)
+                and re.fullmatch(r"factory|[a-f0-9]{40}", info["version"])
+                and type(info.get("trial")) is bool):
+            return dict(version=info["version"], trial=info["trial"])
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
 class Session:
     def __init__(self, engine, link):
         self.engine = engine
@@ -79,7 +93,8 @@ class Session:
             if time.monotonic() >= self.next_login_check:
                 self.login = wired_login()
                 self.next_login_check = time.monotonic() + 10
-            return dict(**e.status(), storage=storage(e.lib.base), uptime=int(time.monotonic()), ssh=self.login)
+            return dict(**e.status(), storage=storage(e.lib.base), uptime=int(time.monotonic()),
+                        ssh=self.login, release=running_release())
         if op == "clock":
             e.recorder.synced = sync_clock(cmd["epoch"], e.owner == "flashing")
             return dict(synced=e.recorder.synced)

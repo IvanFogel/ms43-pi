@@ -11,6 +11,17 @@ import java.io.IOException
 import java.security.SecureRandom
 
 class OfflineTest {
+    @Test fun updateStatusAcceptsOnlyARealReleaseOrTheFactoryImage() {
+        assertNull(readRelease(null))
+        assertNull(readRelease(JSONObject("""{"version":"factory","trial":"false"}""")))
+        assertNull(readRelease(JSONObject("""{"version":"abcd","trial":true}""")))
+        assertEquals(Release("Factory image", false),
+            readRelease(JSONObject("""{"version":"factory","trial":false}""")))
+        val revision = "1234567890abcdef".repeat(3).take(40)
+        assertEquals(Release("1234567890", true),
+            readRelease(JSONObject().put("version", revision).put("trial", true)))
+    }
+
     @Test fun powerWarningSurvivesBriefVoltageRecoveryAndOlderImages() {
         assertNull(readPower(null).low)
         assertFalse(readPower(JSONObject()).warn)

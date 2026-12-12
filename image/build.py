@@ -15,6 +15,7 @@ import tempfile
 
 import fetch
 import compat
+import update_release
 from fetch import CACHE, ROOT, KERNEL
 
 HERE = ROOT / "image"
@@ -166,6 +167,7 @@ def payload(work, stage):
         (root / "ssh-login").write_text("ms43pi:" + encoded + "\n")
         (root / "ssh-login").chmod(0o600)
         shutil.copytree(HERE / "system", root / "system", ignore=shutil.ignore_patterns("__pycache__"))
+        (root / "system/update.py").write_bytes(update_release.loader(update_release.signer()))
         shutil.copytree(ROOT / "pi/ms43pi", root / "ms43pi", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(CACHE / "publish", root / "publish")
         compat.export(root / "compat")

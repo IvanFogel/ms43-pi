@@ -69,6 +69,7 @@ install -m 0644 system/ms43-ssh.socket /etc/systemd/system/
 install -m 0644 system/sshd_config /etc/ms43/
 install -m 0755 system/login-state /usr/local/lib/ms43/
 install -m 0644 system/board.py /usr/local/lib/ms43/
+cp system/update.py /boot/firmware/MS43UP.PY
 install -D -m 0644 system/10-ms43.network /etc/systemd/network/10-ms43.network
 install -D -m 0644 system/82-ms43-ethernet.rules /etc/udev/rules.d/82-ms43-ethernet.rules
 # Save only a successfully changed password, before passwd returns to the user.

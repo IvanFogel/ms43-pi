@@ -24,6 +24,9 @@ findmnt -no OPTIONS /var/lib/ms43 | grep -qw rw
 systemctl is-active ms43-provision.service
 systemctl is-active ms43.service
 systemctl is-active ms43-login.service
+test -r /boot/firmware/MS43UP.PY
+test -f /run/ms43-release.json
+grep -q 'factory' /run/ms43-release.json
 if grep -aq 'Raspberry Pi 3 Model B Plus' /sys/firmware/devicetree/base/model; then
     systemctl is-active ms43-board.service
 fi

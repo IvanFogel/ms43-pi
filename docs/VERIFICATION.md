@@ -37,7 +37,7 @@ The SSH-enabled base image at `77369a2` booted on a Model B Plus Rev 1.3. We tes
 
 See [build instructions](BUILD.md) for the unit, decoder, APK and boot commands. The tests inject a disposable boot script into a copy of the blank image. QEMU's raspi3b model lacks the onboard Bluetooth controller and watchdog. The harness disables those nodes only in its test device tree. The distributed boot files are unchanged.
 
-The host suite covers installer paths, rejection of a personalized base card and a mismatch at the very last written byte. Seven Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
+The 63 host tests cover installer paths, rejection of a personalized base card, a mismatch at the very last written byte, signed update validation, migration readback and rollback. Eight Android unit tests passed. Three clean builds of the initial APK with the same development signing key produced identical files. Android lint reported no errors. Its storage advisory concerns reclaimable cache space. The transfer code conservatively checks current free space without requesting eviction of other caches.
 
 ### Linux imaging
 
@@ -54,6 +54,18 @@ Add `--flasher-deb /path/to/ms4x-flasher_1.6.1_amd64.deb` to test offline Flashe
 Run `python3 tools/ssh_test.py` on Linux with OpenSSH, mtools and QEMU. Supply the initial build password at the private prompt. The harness boots a temporary copy with a restricted emulated Ethernet adapter. Only a loopback port reaches the guest. The guest checks its DHCP address, absence of a default route and the public-key fingerprint returned by the Bluetooth status handler. The client pins the console-provided host key before the first login. It runs `passwd` through a terminal and checks the new password, home directory and host key again after a reboot. The password change affects only this temporary card.
 
 The separate boot test omits the Ethernet device. It checks that the maintenance service preserves per-card keys and that no network ports are open in that configuration.
+
+### Ethernet updates
+
+Run `python3 tools/update_test.py --kit dist/MS43-Pi-dev` after packaging. The harness provisions a fresh copy, pins the guest key from its console, transfers the signed package with the shipped client and checks the following sequence across five boots.
+
+1. Stage the package and restart. Staging leaves the current session on the existing version.
+2. Verify a trial, then restart without confirmation.
+3. Check that the previous version returned. Stage the update again and restart.
+4. Verify the trial, confirm it and restart.
+5. Check the confirmed release. Stage a rollback and cancel it. Verify a clean final unmount.
+
+The test compares the machine ID, pairing data, login hash, host key, loader and boot line between boots. With `--legacy /path/to/blank-77369a2.img`, the guest also tests one-time enrollment, an idempotent retry and the original read-only root. The virtual board lacks the 3B+ supply sensor. Check voltage and Bluetooth on hardware separately.
 
 ### Bluetooth integration
 

@@ -161,6 +161,10 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
         if (pi.connected && pi.sshFingerprint.isNotEmpty()) item {
             Block {
                 Label("Wired SSH")
+                pi.release?.let {
+                    Detail("Pi software · ${it.label}", Bright)
+                    if (it.trial) Detail("Trial update. Run the updater with --confirm over Ethernet to keep it. Restarting now restores the previous version.", Warn)
+                }
                 if (pi.wiredAddress.isBlank()) {
                     Detail("Connect Ethernet to see the Pi’s address. Bluetooth works without it.")
                 } else {

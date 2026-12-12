@@ -69,6 +69,28 @@ The Pi can run without a network cable. To use SSH, connect the onboard Ethernet
 
 The password change, SSH host key and maintenance home directory persist on the card. The OS overlay resets on reboot. Reimaging creates a fresh SSH identity and resets the login. Root SSH and SSH forwarding are disabled. The Android app communicates over Bluetooth and has no SSH credentials.
 
+## Update the Pi over Ethernet
+
+Use the updater in an extracted kit on a trusted LAN. It requires Python 3.11+ and the OpenSSH client (`ssh` and `scp`). Enter the wired IPv4 address from **Settings → Wired SSH**. Verify the SSH fingerprint on first use. OpenSSH and sudo may ask for the maintenance password separately.
+
+The commands below show the normal sequence. Replace the example address with the Pi's address. Run one command at a time.
+
+| Step | Linux | Windows PowerShell |
+|---|---|---|
+| Check the current version | `./update-ms43pi.sh 192.0.2.1 --status` | `.\Update-MS43Pi.ps1 192.0.2.1 --status` |
+| Stage the signed package | `./update-ms43pi.sh 192.0.2.1` | `.\Update-MS43Pi.ps1 192.0.2.1` |
+| Restart an idle Pi | `./update-ms43pi.sh 192.0.2.1 --reboot` | `.\Update-MS43Pi.ps1 192.0.2.1 --reboot` |
+| Check the trial after reconnecting | `./update-ms43pi.sh 192.0.2.1 --status` | `.\Update-MS43Pi.ps1 192.0.2.1 --status` |
+| Keep the running trial | `./update-ms43pi.sh 192.0.2.1 --confirm` | `.\Update-MS43Pi.ps1 192.0.2.1 --confirm` |
+
+Staging verifies the transfer hash, signature, runtime compatibility and available space. It leaves the running version alone. Finish recording and file transfers, close Tuner and Flasher, and keep the power connected during restart. Check the trial revision against `sourceRevision` in `image.json`. Check the Android connection and the functions you use before confirming.
+
+- Use `--cancel` to drop a pending update before restarting. An unconfirmed trial reverts on the following boot. If the trial cannot start, restart the Pi to return to the last confirmed release.
+- After confirmation, `--rollback` stages the previous version, which can include the original factory software. Restart, check it and confirm it using the same steps.
+- To install a separate signed file, add `--package /path/to/MS43-Pi.ms43`. Use `--known-hosts PATH` to require an existing pinned OpenSSH host key.
+
+The package updates the Pi logger, Bluetooth application, Tuner code and board helper. It keeps the operating system, official Flasher, pairing, credentials, licences and recorded files in place. The Android APK is installed separately. Cards need an update loader from the same builder. Earlier development images without a loader require migration first. See the [build notes](docs/BUILD.md).
+
 ## Pi supply and radio
 
 On a Pi 3B+, the first kernel undervoltage alarm lowers the maximum CPU frequency to 900 MHz for the rest of that boot if the CPU supports it. A lower existing limit is respected. The normal limit returns at the next boot unless voltage drops again. **Settings → Diagnostics** displays the CPU limit and the time since the last alarm. A warning stays visible across all tabs and both desktops for 30 seconds after low voltage is detected.

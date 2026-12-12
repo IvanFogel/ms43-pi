@@ -13,6 +13,7 @@ RuntimeDirectoryMode=0750
 Group=ms43
 ExecStart=/usr/local/lib/ms43/grow-data
 ExecStart=/usr/bin/python3 -B /usr/local/lib/ms43/provision.py
+ExecStartPost=-/usr/bin/python3 -I -B /boot/firmware/MS43UP.PY boot
 TimeoutStartSec=180
 
 [Install]
