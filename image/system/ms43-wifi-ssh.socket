@@ -1,0 +1,15 @@
+[Unit]
+Description=SSH on the optional MS43 Pi Wi-Fi interface
+DefaultDependencies=no
+Requires=ms43-login.service ms43-wifi.service
+After=ms43-login.service ms43-wifi.service
+ConditionPathExists=/run/ms43-card/wifi.conf
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Socket]
+ListenStream=0.0.0.0:22
+BindToDevice=wlan0
+Accept=yes
+MaxConnections=6
+MaxConnectionsPerSource=4

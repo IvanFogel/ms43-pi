@@ -12,7 +12,7 @@ import subprocess as sp
 import tempfile
 import time
 
-from boot_test import ROOT, prepare, virtual_board
+from boot_test import ROOT, prepare, virtual_board, virtual_wifi
 from install import pairing_screen
 from seed import BootVolume, unpack
 
@@ -81,9 +81,11 @@ def cycle(work, cmdline, radio, number):
                         return
                     if b"MS43_UNEXPECTED_LISTENER" in data:
                         raise RuntimeError("Unexpected TCP listener")
+                    if b"MS43_WIFI_FAILED_" in data:
+                        raise RuntimeError("Virtual Wi-Fi check failed")
                     completed = data.rfind(b"\n") + 1
                     for line in data[offset:completed].splitlines():
-                        if line.startswith((b"MS43_LINK_STARTED", b"MS43_SAMPLE")):
+                        if line.startswith((b"MS43_LINK_STARTED", b"MS43_SAMPLE", b"MS43_WIFI_SSH_OK")):
                             print(line.decode("ascii", "replace"), flush=True)
                     offset = completed
                     for source in select.select([endpoint, radio], [], [], .15)[0]:
@@ -106,6 +108,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--flasher-deb", type=Path)
     parser.add_argument("--size-mib", default="auto")
+    parser.add_argument("--wifi", action="store_true", help="Include an isolated WPA2 network and SSH check")
     parser.add_argument("--cycles", type=int, choices=(1, 2), default=2)
     parser.add_argument("--show-code", action="store_true", help="Display the temporary AVD pairing code on a private terminal")
     parser.add_argument("--camera-fixture", metavar="EMULATOR",
@@ -118,7 +121,8 @@ def main():
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="link-", dir=ROOT / ".build") as directory:
         work = Path(directory)
-        cmdline, _ = prepare(work, ROOT / "out/ms43pi.img", package, args.size_mib, link=True)
+        cmdline, _ = prepare(work, ROOT / "out/ms43pi.img", package, args.size_mib, link=True,
+                             wifi=virtual_wifi() if args.wifi else None)
         with (work / "card.img").open("rb") as f:
             seed, _ = unpack(io.BytesIO(BootVolume(f).read(b"MS43    DAT")))
         print("Disposable card", directory, flush=True)

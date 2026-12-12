@@ -11,6 +11,29 @@ import java.io.IOException
 import java.security.SecureRandom
 
 class OfflineTest {
+    @Test fun scannedCodeBeforeAndroidBondOffersPairingThenSelectsTheRightPi() {
+        val name = "MS43Pi-0ABC432D"
+        val unrelated = Peer("MS43Pi-AAAAAAAA", "a")
+        val target = Peer(name, "b")
+        val before = pairingTarget(listOf(unrelated), name, "a")
+        assertTrue(before.needsBond)
+        assertNull(before.address)
+        val after = pairingTarget(listOf(unrelated, target), name, "")
+        assertFalse(after.needsBond)
+        assertEquals("b", after.address)
+    }
+
+    @Test fun multipleMatchingNamesNeedAnExplicitSelectionAndStaleSelectionsAreCleared() {
+        val name = "MS43Pi-0ABC432D"
+        val peers = listOf(Peer(name, "a"), Peer(name, "b"))
+        assertFalse(pairingTarget(peers, name, "").needsBond)
+        assertNull(pairingTarget(peers, name, "").address)
+        assertEquals("b", pairingTarget(peers, name, "b").address)
+        assertNull(pairingTarget(peers, "", "missing").address)
+        assertEquals("a", pairingTarget(peers.take(1), "", "").address)
+        assertTrue(pairingTarget(emptyList(), "", "").needsBond)
+    }
+
     @Test fun updateStatusAcceptsOnlyARealReleaseOrTheFactoryImage() {
         assertNull(readRelease(null))
         assertNull(readRelease(JSONObject("""{"version":"factory","trial":"false"}""")))
@@ -74,6 +97,14 @@ class OfflineTest {
             assertEquals(key, selection.size, selection.distinct().size)
         }
         assertEquals("Target AFR", Sensor("AFTARGET", "AFR", "", 0.0, 25.0, 1).label())
+    }
+
+    @Test fun wifiAddressDistinguishesWiredOnlyWaitingAndConnected() {
+        val ssh = JSONObject().put("address", "192.0.2.1")
+        assertNull(ssh.optional("wifiAddress"))
+        assertEquals("", ssh.put("wifiAddress", "").optional("wifiAddress"))
+        assertEquals("192.0.2.2", ssh.put("wifiAddress", "192.0.2.2").optional("wifiAddress"))
+        assertEquals("192.0.2.1", ssh.getString("address"))
     }
 
     @Test fun staleOrDisconnectedSamplesCannotBeLive() {

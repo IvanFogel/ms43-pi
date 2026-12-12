@@ -10,7 +10,7 @@ Use a separate card or make and verify a full backup first. Installation erases 
 
 1. Check the ZIP against its accompanying SHA-256 file. On Linux, run `sha256sum -c MS43-Pi-dev.zip.sha256`. On Windows, compare `Get-FileHash .\MS43-Pi-dev.zip -Algorithm SHA256` with that file. Inside the extracted directory, `SHA256SUMS` covers the individual files.
 2. Run the appropriate command below from that directory. With `--list`, only eligible removable media are displayed. On Linux unmount all of the card's partitions first. The installer will ask for elevated privileges when needed.
-3. Choose a drive and a size. Check its model and capacity, then type the exact erase phrase shown. Press Enter at the drive prompt to cancel. The installer verifies the archive, the expanded image and the final personalized file before starting Imager. Leave the card attached until verification finishes.
+3. Choose a drive and a size. Optionally enter Wi-Fi details for SSH. Check the drive model and capacity, then type the exact erase phrase shown. Press Enter at the drive prompt to cancel. The installer verifies the archive, the expanded image and the final personalized file before starting Imager. Leave the card attached until verification finishes.
 4. Save the **Bluetooth name and manual code** privately. The QR contains the same credentials. Every installation gets new credentials, so preparing two cards independently is preferable to cloning a card.
 
 ### Linux
@@ -43,6 +43,16 @@ When necessary, specify the installed executable with `--imager "C:\Program File
 
 The installer calculates the lower and upper limits from the actual image and device. A card reporting at least 1,681,915,904 bytes fits this build. Large fixed sizes also need that much temporary disk space plus 64 MiB. Auto uses the smallest temporary file. The optional Flasher, logs and files share the data partition. Small cards have less recording time.
 
+### Optional Wi-Fi for SSH
+
+Both installers ask for a Wi-Fi **SSID** after the size prompt. Press Enter to keep Wi-Fi disabled. To join a trusted WPA2-Personal network, type its exact name, your two-letter country code (for example `SE` for Sweden), then the Wi-Fi password twice. The password stays hidden. Use 8–63 UTF-8 bytes or a 64-digit hexadecimal key. WPA3-only, enterprise and open networks are unsupported.
+
+The Pi joins automatically at boot. Ethernet and Bluetooth work independently, even outside Wi-Fi range. Find the address in **Settings → SSH** or in your router’s DHCP leases under `ms43pi`. No screen is needed on the Pi.
+
+The installer derives a WPA2 key locally. **Keep the personalized card private.** Anyone with physical access could recover the network key from the boot partition. The original passphrase stays off the card. Only the Bluetooth name and pairing code appear in the QR. The installer never asks for an SSH password.
+
+Use `--no-wifi` to skip this step or `--dry-run --wifi --no-flasher` to try it without writing a card. Dry runs and redirected input skip the Wi-Fi prompt unless `--wifi` is set. Use an interactive terminal for password entry. The stock image contains no Wi-Fi profile. Older Ethernet-only cards need a newly prepared image to gain this option.
+
 ### Offline and test options
 
 - `--dry-run` prepares and verifies a temporary copy without a target, displays no usable credentials and discards it. Example on Linux, `./install-ms43pi.sh --dry-run --size-mib min --no-flasher`.
@@ -55,23 +65,23 @@ The installer calculates the lower and upper limits from the actual image and de
 1. Copy `MS43-Pi.apk` to the phone. Open it and allow installation from that source. This test APK is signed with a development key.
 2. Insert the verified card in the powered-off Pi. Attach a compatible USB adapter, then start the Pi. Allow time for first boot and storage setup.
 3. Open **Settings → Allow Bluetooth**, grant Nearby devices access if Android asks, then open system Bluetooth settings. Pair the name printed by the installer within three minutes of Bluetooth startup. Restart the Pi to reopen the initial pairing window.
-4. Return to the app, select **Refresh**, choose the matching device and type the 32 hexadecimal characters from the installer or scan the QR. Tap **Connect securely**. The phone protects the saved code with Android Keystore. **Forget saved Pi** removes it from the app. Remove the Bluetooth bond separately in Android settings if needed.
+4. Return to the app, choose the matching device and type the 32 hexadecimal characters from the installer or scan the QR. If you scanned first, tap **Pair MS43Pi-… in Android**, pair the matching device and return to the app. Tap **Connect securely**. The phone protects the saved code with Android Keystore. **Forget saved Pi** removes it from the app. Remove the Bluetooth bond separately in Android settings if needed.
 
 **Why camera access?** Only **Scan pairing QR** needs it. The scanner decodes the code locally. Declining camera access leaves manual pairing available. The app has no Android internet permission. It uses the system document picker for files and opens the activation site in the phone's external browser. Normal Wi-Fi and mobile data settings can stay as they are.
 
-## Wired SSH
+## Wired SSH and optional Wi-Fi
 
-The Pi can run without a network cable. To use SSH, connect the onboard Ethernet port to a trusted local network. The Pi requests a DHCP address under `ms43pi`. Wi-Fi stays disabled. The installer does not need network access when using a local Flasher package.
+Use the onboard Ethernet port or the Wi-Fi network selected during card preparation. Both request local IPv4 addresses under `ms43pi`. The Pi does not install an internet gateway for either connection. The installer works offline with a local Flasher package.
 
-1. In the connected Android app, open **Settings → Wired SSH**. Select the displayed SSH command or look up the Pi in your router’s DHCP leases.
+1. In the connected Android app, open **Settings → SSH**. Select the command under Ethernet or Wi-Fi. Earlier APKs show only **Wired SSH**.
 2. From the same local network, run `ssh ms43pi@<address>`. Check the Ed25519 host fingerprint against Settings before accepting it. Use the initial password supplied with your build.
-3. Run `passwd` to change the shared initial password before leaving the device connected. This is a maintenance account with password-authenticated sudo. Keep it off untrusted networks and never forward port 22 to the internet.
+3. This is a maintenance account with password-authenticated sudo. Keep it off untrusted networks and never forward port 22 to the internet.
 
-The password change, SSH host key and maintenance home directory persist on the card. The OS overlay resets on reboot. Reimaging creates a fresh SSH identity and resets the login. Root SSH and SSH forwarding are disabled. The Android app communicates over Bluetooth and has no SSH credentials.
+The SSH login, host key and maintenance home directory persist on the card. The OS overlay resets on reboot. Reimaging creates a fresh SSH identity and resets the login. Root SSH and SSH forwarding are disabled. The Android app communicates over Bluetooth and has no SSH credentials.
 
-## Update the Pi over Ethernet
+## Update the Pi over Ethernet or Wi-Fi
 
-Use the updater in an extracted kit on a trusted LAN. It requires Python 3.11+ and the OpenSSH client (`ssh` and `scp`). Enter the wired IPv4 address from **Settings → Wired SSH**. Verify the SSH fingerprint on first use. OpenSSH and sudo may ask for the maintenance password separately.
+Use the updater in an extracted kit on a trusted LAN. It requires Python 3.11+ and the OpenSSH client (`ssh` and `scp`). Enter an IPv4 address from **Settings → SSH**. Verify the SSH fingerprint on first use. OpenSSH and sudo may ask for the maintenance password separately.
 
 The commands below show the normal sequence. Replace the example address with the Pi's address. Run one command at a time.
 

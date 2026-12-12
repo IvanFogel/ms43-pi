@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage a signed MS43 Pi update over wired SSH or manage the current trial."""
+"""Stage a signed MS43 Pi update over local SSH or manage the current trial."""
 import argparse
 import hashlib
 import ipaddress
@@ -34,7 +34,7 @@ def run(address, port, hosts, action, source):
         raise ValueError("Invalid port, action or --package combination")
     ip = ipaddress.IPv4Address(address)
     if ip.is_multicast or ip.is_unspecified or int(ip) == 0xffffffff:
-        raise ValueError("Enter the Pi's wired IPv4 address")
+        raise ValueError("Enter the Pi's Ethernet or Wi-Fi IPv4 address")
     target = "ms43pi@" + str(ip)
     # Pass a single, explicit command to SSH. No user-supplied paths enter the remote shell.
     options = ["-F", "none", "-o", "ConnectTimeout=30", "-o", "HostKeyAlgorithms=ssh-ed25519",
@@ -62,7 +62,7 @@ def run(address, port, hosts, action, source):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("address", help="Pi's wired IPv4 address from Android Settings")
+    parser.add_argument("address", help="Pi's Ethernet or Wi-Fi IPv4 address from Android Settings")
     parser.add_argument("--port", type=int, default=22, help="SSH port (default 22)")
     parser.add_argument("--known-hosts", type=Path, help="Require a pinned OpenSSH known_hosts file")
     parser.add_argument("--package", type=Path, help=f"Signed update (default {NAME} in this kit)")

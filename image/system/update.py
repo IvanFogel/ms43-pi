@@ -314,8 +314,9 @@ def main():
         trial = slots.read()["trial"]
         if not trial or not marker["trial"] or marker["version"] != slots.load(trial)[0]:
             raise ValueError("The trial is not running")
-        for name in ("ms43", "ms43-login", "ms43-ssh.socket"):
-            sp.run(["systemctl", "is-active", "--quiet", name], check=True, timeout=5)
+        # is-active succeeds if at least one of the specified interfaces is up.
+        for units in (["ms43"], ["ms43-login"], ["ms43-ssh.socket", "ms43-wifi-ssh.socket"]):
+            sp.run(["systemctl", "is-active", "--quiet", *units], check=True, timeout=5)
         slots.confirm(boot_id)
         durable_file(MARKER, json.dumps(dict(marker, trial=False)).encode(), 0o644)
     elif args.action == "reboot":

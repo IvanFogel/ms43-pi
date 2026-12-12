@@ -57,6 +57,12 @@ lsblk -o NAME,SIZE,FSTYPE,LABEL
 echo MS43_DATA_BYTES_$(blockdev --getsize64 /dev/mmcblk0p3)
 test -z "$(ss -H -lnt)"
 test -z "$(ss -H -lnu)"
+if grep -qw 'ms43.fixture=wifi' /proc/cmdline; then
+    bash /boot/firmware/WIFI.SH
+else
+    test ! -e /run/ms43-card/wifi.conf
+    ! systemctl is-active --quiet ms43-wifi.service ms43-wifi-ssh.socket
+fi
 test -z "$(find /etc/NetworkManager/system-connections -type f -print -quit)"
 test ! -d /home/pi
 test ! -e /usr/bin/tailscale

@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
 sys.path.insert(0, str(ROOT))
 from image import update_release
-from seed import BootVolume, CAPACITY, PLACEHOLDER
+from seed import BootVolume, CAPACITY, PLACEHOLDER, WIFI_OFF
 
 BUILD = ROOT / ".build"
 OUT = ROOT / "out"
@@ -52,6 +52,7 @@ def check_blank(raw):
         fat = BootVolume(image)
         cmdline = fat.read(b"CMDLINE TXT")
         if (fat.read(b"MS43    DAT") != bytes(CAPACITY) or cmdline.count(PLACEHOLDER) != 1
+                or fat.read(b"CONFIG  TXT").count(WIFI_OFF) != 1
                 or b"ms43.grow=1" not in cmdline or b"ms43.test" in cmdline
                 or b"systemd.set_credential" in cmdline
                 or any(key in fat.files for key in (b"CHECK   SH ", b"FIXTURE PY ", b"SSH        ",
@@ -68,7 +69,8 @@ def check_os(raw, partitions, notices):
                 "etc/systemd/system/multi-user.target.wants/ms43-provision.service",
                 "etc/systemd/system/multi-user.target.wants/ms43-login.service",
                 "etc/systemd/system/multi-user.target.wants/ms43-board.service",
-                "usr/sbin/sshd"]
+                "usr/sbin/sshd", "etc/systemd/system/ms43-wifi-ssh@.service",
+                "usr/sbin/wpa_supplicant", "usr/sbin/rfkill"]
     if any("squashfs-root/" + path not in listing for path in required):
         raise ValueError("Missing system components")
     for path in listing:
@@ -87,10 +89,10 @@ def check_os(raw, partitions, notices):
                                                   ROOT / "image/system/board.py",
                                                   ROOT / "image/system/grow-data", ROOT / "image/system/login-state"]),
                           ("etc/systemd/system", list((ROOT / "image/system").glob("ms43-*.service")) +
-                                                 [ROOT / "image/system/ms43-ssh.socket"]),
+                                                 list((ROOT / "image/system").glob("ms43-*.socket"))),
                           ("etc/ms43", [ROOT / "image/system/sshd_config"]),
-                          ("etc/udev/rules.d", [ROOT / "image/system/82-ms43-ethernet.rules"]),
-                          ("etc/systemd/network", [ROOT / "image/system/10-ms43.network"]),
+                          ("etc/udev/rules.d", list((ROOT / "image/system").glob("82-ms43-*.rules"))),
+                          ("etc/systemd/network", list((ROOT / "image/system").glob("*.network"))),
                           ("opt/ms43-tuner", [BUILD / "publish/MS43Logger.AvaloniaApp.dll",
                                               BUILD / "publish/MS43Logger.Core.dll"])]:
         for path in files:

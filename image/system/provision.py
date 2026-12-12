@@ -9,9 +9,28 @@ import shutil
 import subprocess as sp
 import tempfile
 
-from seed import unpack, FLASHER_SHA, FLASHER_EXE_SHA
+from seed import unpack, validate_wifi, FLASHER_SHA, FLASHER_EXE_SHA
 
 BASE = Path("/var/lib/ms43")
+
+
+def provision_wifi(metadata, dest=Path("/run/ms43-card/wifi.conf")):
+    """Keep the per-card PSK out of the logger, pairing record and persistent OS."""
+    dest.unlink(missing_ok=True)
+    if "wifi" not in metadata:
+        return
+    profile = metadata["wifi"]
+    try:
+        validate_wifi(profile)
+    except ValueError:
+        print("Ignoring invalid Wi-Fi profile. Ethernet and Bluetooth remain available.")
+        return
+    # Hex SSIDs preserve spaces, quotes and UTF-8 without permitting new directives.
+    config = (f"country={profile['country']}\nupdate_config=0\n"
+              "network={\n    key_mgmt=WPA-PSK\n    proto=RSN\n    scan_ssid=1\n"
+              f"    ssid={profile['ssid']}\n    psk={profile['psk']}\n}}\n")
+    with os.fdopen(os.open(dest, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as out:
+        out.write(config)
 
 
 def main():
@@ -36,6 +55,7 @@ def main():
     identity.write_text(json.dumps({key: metadata[key] for key in ("code", "name")}))
     os.chown(identity, 0, user.pw_gid)
     identity.chmod(0o640)
+    provision_wifi(metadata)
     if package:
         target = BASE / "vendor"
         if not (target / FLASHER_SHA).is_file():

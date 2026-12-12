@@ -28,8 +28,8 @@ test -e /run/ms43-ssh.pub
 test "$(stat -c %a /var/lib/ms43/ssh)" = 700
 test "$(stat -c %a /var/lib/ms43/ssh/password)" = 600
 runuser -u ms43 -- env PYTHONPATH=/opt/ms43 python3 -B - <<'PY'
-from ms43pi.server import wired_login
-login = wired_login()
+from ms43pi.server import ssh_status
+login = ssh_status()
 assert login["address"] == "10.0.2.15" and login["fingerprint"].startswith("SHA256:")
 PY
 echo MS43_WIRED_READY "$(cat /run/ms43-ssh.pub)"

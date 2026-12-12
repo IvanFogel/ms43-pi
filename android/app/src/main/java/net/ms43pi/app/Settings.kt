@@ -14,6 +14,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,8 +39,16 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
     var forget by remember { mutableStateOf(false) }
     var adapter by remember { mutableStateOf<Adapter?>(null) }
     var selected by remember { mutableStateOf("") }
-    var code by remember { mutableStateOf("") }
-    var qrName by remember { mutableStateOf("") }
+    var qrName by rememberSaveable { mutableStateOf("") }
+    val pairing = remember { Pairing(context.applicationContext) }
+    val codeSaver = remember(qrName) {
+        val name = qrName
+        Saver<String, String>(
+            save = { pairing.sealDraft(name, it) },
+            restore = { pairing.openDraft(name, it) }
+        )
+    }
+    var code by rememberSaveable(stateSaver = codeSaver) { mutableStateOf("") }
     var granted by remember {
         mutableStateOf(bluetoothPermissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
     }
@@ -65,11 +75,9 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
         else garage.notice.value = "Camera skipped. Enter the installer code below."
     }
     val eligible = peers.filter { it.name.startsWith("MS43Pi-") || it.address == address }
-    LaunchedEffect(peers, qrName) {
-        if (selected.isEmpty()) {
-            selected = if (qrName.isEmpty()) eligible.singleOrNull()?.address.orEmpty()
-            else peers.singleOrNull { it.name == qrName }?.address.orEmpty()
-        }
+    val target = pairingTarget(eligible, qrName, selected)
+    LaunchedEffect(target.address) {
+        selected = target.address.orEmpty()
     }
     LaunchedEffect(pi.connected) { if (pi.connected) { code = ""; qrName = "" } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
@@ -94,21 +102,22 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                     if (address != null) {
                         Primary("Reconnect to saved Pi") { garage.resume() }
                     }
-                    Detail("Pair in Android’s Bluetooth settings within three minutes of Pi startup. Choose the name shown by the installer.")
-                    Secondary("Open Bluetooth settings") {
+                    fun openBluetoothSettings() {
                         runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
                             .onFailure { garage.notice.value = "Open Bluetooth in your phone settings." }
                     }
+                    Detail("The Pi has no screen. Use the name and code from the computer that prepared the SD card. Pair in Android within three minutes of Pi startup.")
+                    if (!target.needsBond) Secondary("Open Bluetooth settings") { openBluetoothSettings() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { Label("Paired devices") }
                         TextButton(onClick = garage::refreshPeers) { Text("Refresh") }
                     }
-                    if (eligible.isEmpty()) Detail("No paired MS43 Pi found.")
+                    if (target.needsBond) Detail("Choose Pair new device in Android, confirm pairing on your phone, then return here.")
                     for (peer in eligible) {
                         val match = qrName.isEmpty() || peer.name == qrName
-                        RadioChoice(peer.name, peer.address, selected == peer.address, match) { selected = peer.address }
+                        RadioChoice(peer.name, peer.address, target.address == peer.address, match) { selected = peer.address }
                     }
-                    if (qrName.isNotEmpty()) Detail("Scanned $qrName", if (selected.isEmpty()) Warn else Mint)
+                    if (qrName.isNotEmpty()) Detail("Scanned $qrName", Mint)
                     if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
                         Detail("Camera access is optional. Scan the installer QR on this phone or enter the code below.")
                         Secondary("Scan pairing QR") {
@@ -122,9 +131,20 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         visualTransformation = PasswordVisualTransformation())
-                    Primary("Connect securely", code.isNotBlank() && selected.isNotBlank() && eligible.any { it.address == selected }) {
-                        runCatching { code.codeBytes() }.onSuccess { garage.connect(selected, it) }
-                            .onFailure { garage.notice.value = it.message ?: "Check pairing code" }
+                    if (target.needsBond) {
+                        if (qrName.isNotEmpty()) Detail("Code scanned. Pair $qrName in Android, then return here.", Warn)
+                        Primary(if (qrName.isEmpty()) "Open Bluetooth settings" else "Pair $qrName in Android") {
+                            openBluetoothSettings()
+                        }
+                    } else {
+                        if (target.address == null) Detail("Select the paired Pi above to continue.", Warn)
+                        else if (code.isBlank()) Detail("Scan the installer QR or enter the pairing code to connect.")
+                        Primary("Connect securely", code.isNotBlank() && target.address != null) {
+                            target.address?.let { device ->
+                                runCatching { code.codeBytes() }.onSuccess { garage.connect(device, it) }
+                                    .onFailure { garage.notice.value = it.message ?: "Check pairing code" }
+                            }
+                        }
                     }
                 }
                 if (address != null) TextButton(onClick = { forget = true }, enabled = progress.isEmpty()) { Text("Forget saved Pi") }
@@ -160,18 +180,28 @@ internal fun SettingsScreen(garage: Garage, pi: Pi) {
         }
         if (pi.connected && pi.sshFingerprint.isNotEmpty()) item {
             Block {
-                Label("Wired SSH")
+                Label("SSH")
                 pi.release?.let {
                     Detail("Pi software · ${it.label}", Bright)
-                    if (it.trial) Detail("Trial update. Run the updater with --confirm over Ethernet to keep it. Restarting now restores the previous version.", Warn)
+                    if (it.trial) Detail("Trial update. Run the updater with --confirm to keep it. Restarting now restores the previous version.", Warn)
                 }
-                if (pi.wiredAddress.isBlank()) {
-                    Detail("Connect Ethernet to see the Pi’s address. Bluetooth works without it.")
-                } else {
+                if (pi.wiredAddress.isNotBlank()) {
+                    Detail("Ethernet")
                     SelectionContainer { Detail("ssh ms43pi@${pi.wiredAddress}", Bright) }
+                } else if (pi.wifiAddress == null) {
+                    Detail("Connect Ethernet to see the Pi’s address. Bluetooth works without it.")
+                }
+                pi.wifiAddress?.let { wifi ->
+                    if (wifi.isBlank()) {
+                        Detail("Wi-Fi configured. Waiting for an address. Ethernet is also available.")
+                    } else {
+                        Detail("Wi-Fi")
+                        SelectionContainer { Detail("ssh ms43pi@$wifi", Bright) }
+                    }
+                }
+                if (pi.wiredAddress.isNotBlank() || !pi.wifiAddress.isNullOrBlank()) {
                     Detail("Check this host fingerprint before signing in.")
                     SelectionContainer { Detail(pi.sshFingerprint) }
-                    Detail("Run passwd to change the initial password. The new password survives restarts.")
                 }
             }
         }

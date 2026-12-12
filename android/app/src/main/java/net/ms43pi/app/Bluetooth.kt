@@ -34,6 +34,14 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal data class Peer(val name: String, val address: String)
 
+internal data class PairingTarget(val address: String?, val needsBond: Boolean)
+
+internal fun pairingTarget(eligible: List<Peer>, qrName: String, selected: String): PairingTarget {
+    val matches = eligible.filter { qrName.isEmpty() || it.name == qrName }
+    val target = matches.firstOrNull { it.address == selected } ?: matches.singleOrNull()
+    return PairingTarget(target?.address, matches.isEmpty())
+}
+
 // The pairing key is encrypted with Android Keystore before persistence.
 internal class Pairing(context: Context) {
     private val pref = context.getSharedPreferences("private-link", Context.MODE_PRIVATE)
@@ -49,20 +57,38 @@ internal class Pairing(context: Context) {
         }.generateKey()
     }
 
-    fun save(address: String, code: ByteArray) {
+    private fun seal(binding: String, code: ByteArray): String {
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        c.updateAAD(address.toByteArray())
-        val sealed = Base64.encodeToString(c.iv + c.doFinal(code), Base64.NO_WRAP)
+        c.updateAAD(binding.toByteArray())
+        return Base64.encodeToString(c.iv + c.doFinal(code), Base64.NO_WRAP)
+    }
+
+    private fun open(binding: String, sealed: String): ByteArray {
+        val bytes = Base64.decode(sealed, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
+        c.updateAAD(binding.toByteArray())
+        return c.doFinal(bytes, 12, bytes.size - 12)
+    }
+
+    // Android can revoke one-time camera access and stop the process while the
+    // user is pairing in system settings. Only ciphertext goes into saved state.
+    fun sealDraft(name: String, text: String): String? = runCatching {
+        seal("pending:$name", text.codeBytes())
+    }.getOrNull()
+
+    fun openDraft(name: String, sealed: String): String? = runCatching {
+        open("pending:$name", sealed).hex()
+    }.getOrNull()
+
+    fun save(address: String, code: ByteArray) {
+        val sealed = seal(address, code)
         pref.edit { putString("address", address).putString("pair", sealed) }
     }
 
     fun load(): Pair<String, ByteArray>? = runCatching {
         val address = pref.getString("address", null) ?: return null
-        val bytes = Base64.decode(pref.getString("pair", null) ?: return null, Base64.NO_WRAP)
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
-        c.updateAAD(address.toByteArray())
-        address to c.doFinal(bytes, 12, bytes.size - 12)
+        address to open(address, pref.getString("pair", null) ?: return null)
     }.getOrNull()
 
     fun clear() { pref.edit { clear() } }

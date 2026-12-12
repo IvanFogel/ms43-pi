@@ -1,5 +1,5 @@
 [Unit]
-Description=MS43 Pi wired SSH session
+Description=MS43 Pi SSH session
 Requires=ms43-login.service
 After=ms43-login.service
 # Each socket is disposable. Keep disconnect details in the journal without

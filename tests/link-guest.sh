@@ -25,8 +25,15 @@ cp /etc/systemd/system/ms43.service /run/systemd/system/ms43test.service
 systemctl daemon-reload
 systemctl start ms43test.service
 echo MS43_LINK_STARTED
+if grep -qw 'ms43.fixture=wifi' /proc/cmdline; then
+    bash /boot/firmware/WIFI.SH || { echo MS43_WIFI_FAILED_FIXTURE; exit 1; }
+fi
 while sleep 8; do
-    test -z "$(ss -H -lnt)" || echo MS43_UNEXPECTED_LISTENER
+    if grep -qw 'ms43.fixture=wifi' /proc/cmdline; then
+        test "$(ss -H -lnt | awk '{print $4}')" = '0.0.0.0%wlan0:22' || echo MS43_UNEXPECTED_LISTENER
+    else
+        test -z "$(ss -H -lnt)" || echo MS43_UNEXPECTED_LISTENER
+    fi
     active=$(pgrep -xc MS43Logger.Aval || :)
     desktop=closed
     if test -S /run/ms43/desktop.sock; then

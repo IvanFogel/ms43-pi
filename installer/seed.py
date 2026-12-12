@@ -15,6 +15,29 @@ FLASHER_EXE_SHA = "02a3a95897fd16a33158c0725f5dc97bc484f8c2354a1d2e69420d04920d6
 CAPACITY = 36 * 1024 * 1024
 HEADER = 4096
 PLACEHOLDER = b"systemd.machine_id=" + b"0"*32
+WIFI_OFF = b"# MS43 Wi-Fi opt-in\ndtoverlay=disable-wifi\n"
+# Use a fixed-width replacement in the preallocated FAT file.
+WIFI_ON = b"# MS43 Wi-Fi opt-in\n" + b"# Wi-Fi enabled".ljust(len(b"dtoverlay=disable-wifi")) + b"\n"
+COUNTRIES = frozenset("""
+AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT
+BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH
+ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT
+HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS
+LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI
+NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG
+SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG
+UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW
+""".split())
+
+
+def validate_wifi(profile):
+    """Only allow the literal tokens supported by our supplicant configuration."""
+    if (not isinstance(profile, dict) or set(profile) != {"country", "ssid", "psk"}
+            or not all(isinstance(value, str) for value in profile.values())
+            or profile["country"] not in COUNTRIES
+            or not re.fullmatch(r"(?:[a-f0-9]{2}){1,32}", profile["ssid"])
+            or not re.fullmatch(r"[a-f0-9]{64}", profile["psk"])):
+        raise ValueError("Invalid Wi-Fi settings")
 
 
 def generate():
@@ -23,6 +46,8 @@ def generate():
 
 
 def encode(pair, package):
+    if "wifi" in pair:
+        validate_wifi(pair["wifi"])
     if package and hashlib.sha256(package).hexdigest() != FLASHER_SHA:
         raise ValueError("Official Flasher package integrity check failed")
     header = json.dumps(dict(pair, version=1, length=len(package))).encode("ascii")
@@ -126,6 +151,14 @@ class BootVolume:
             raise ValueError("Image is not a blank MS43 Pi build")
         blob = encode(pair, package).ljust(CAPACITY, b"\0")
         cmd = cmd.replace(PLACEHOLDER, b"systemd.machine_id=" + pair["machine"].encode("ascii"))
+        if "wifi" in pair:
+            config = self.read(b"CONFIG  TXT")
+            if config.count(WIFI_OFF) != 1 or config.count(b"dtoverlay=disable-wifi") != 1:
+                raise ValueError("Use the matching Wi-Fi capable MS43 Pi image")
+            config = config.replace(WIFI_OFF, WIFI_ON)
+            self.patch(b"CONFIG  TXT", config)
+            if self.read(b"CONFIG  TXT") != config:
+                raise ValueError("Wi-Fi setup failed verification")
         self.patch(b"MS43    DAT", blob)
         self.patch(b"CMDLINE TXT", cmd)
         if self.read(b"MS43    DAT") != blob or self.read(b"CMDLINE TXT") != cmd:

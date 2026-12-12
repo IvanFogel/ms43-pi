@@ -1,0 +1,20 @@
+[Unit]
+Description=Join the Wi-Fi network selected during MS43 Pi installation
+Requires=ms43-provision.service
+BindsTo=sys-subsystem-net-devices-wlan0.device
+After=ms43-provision.service sys-subsystem-net-devices-wlan0.device
+ConditionPathExists=/run/ms43-card/wifi.conf
+Wants=systemd-networkd.service ms43-wifi-ssh.socket
+
+[Service]
+ExecStartPre=/usr/sbin/rfkill unblock wlan
+ExecStart=/usr/sbin/wpa_supplicant -q -Dnl80211 -iwlan0 -c/run/ms43-card/wifi.conf
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+StandardOutput=null
+StandardError=null

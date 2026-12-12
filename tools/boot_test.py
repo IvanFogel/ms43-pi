@@ -19,7 +19,7 @@ MIB = 1024 * 1024
 CAPACITY = 8192 * MIB
 
 
-def prepare(work, image, package, mode, link=False):
+def prepare(work, image, package, mode, link=False, wifi=None):
     if not image.is_file() or image.is_symlink():
         raise ValueError("An ordinary, unpersonalized .img file is required")
     size = choose_size(mode, image.stat().st_size, CAPACITY)
@@ -28,7 +28,10 @@ def prepare(work, image, package, mode, link=False):
     with card.open("r+b") as output:
         first_sector, = struct.unpack_from("<I", output.read(512), 486)
         fat = BootVolume(output)
-        fat.provision(generate(), package)
+        pair = generate()
+        if wifi:
+            pair["wifi"] = wifi
+        fat.provision(pair, package)
         set_capacity(output, size)
         cmdline = fat.read(b"CMDLINE TXT").decode("ascii").strip()
         output.truncate(CAPACITY)
@@ -38,6 +41,8 @@ def prepare(work, image, package, mode, link=False):
     sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests" / test, "::CHECK.SH"], check=True)
     if link:
         sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests/simulated_adapter.py", "::FIXTURE.PY"], check=True)
+    if wifi:
+        sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests/wifi-guest.sh", "::WIFI.SH"], check=True)
 
     def contents(filename):
         return sp.check_output(["mtype", "-i", fs, "::"+filename])
@@ -58,6 +63,8 @@ def prepare(work, image, package, mode, link=False):
                 ' systemd.default_standard_output=journal+console')
     if package:
         cmdline += " ms43.fixture=flasher"
+    if wifi:
+        cmdline += " ms43.fixture=wifi"
     return cmdline, (size * MIB if size else CAPACITY) - first_sector*512
 
 
@@ -97,6 +104,9 @@ def boot(work, cmdline, expected, cycle):
                 "MS43_OFFLINE_OK", "MS43_CLOCK_OK", "Unmounted var-lib-ms43.mount", "Unmount All Filesystems",
                 "Reached target poweroff.target"]
     found = re.search(r"MS43_DATA_BYTES_(\d+)", text)
+    wifi = "ms43.fixture=wifi" in cmdline
+    if wifi:
+        required.append("MS43_WIFI_SSH_OK")
     # growpart may reserve the final few sectors in an automatic layout.
     size = int(found[1]) if found else 0
     if not all(token in text for token in required) or not 0 <= expected - size < MIB:
@@ -105,7 +115,14 @@ def boot(work, cmdline, expected, cycle):
                  and "machine_id=" not in line]
         print("\n".join(lines[-30:]), file=sys.stderr)
         raise RuntimeError(f"Boot {cycle} failed. Data bytes {size}, expected {expected}")
-    print(f"Boot {cycle} passed · {size/MIB:.1f} MiB data · no IP listeners · unmounted", flush=True)
+    network = "WPA2, DHCP and Wi-Fi SSH" if wifi else "no IP listeners"
+    print(f"Boot {cycle} passed · {size/MIB:.1f} MiB data · {network} · unmounted", flush=True)
+
+
+def virtual_wifi():
+    import secrets
+    from install import wifi_profile
+    return wifi_profile('Pi "test" réseau', secrets.token_urlsafe(24), "SE")
 
 
 def main():
@@ -113,12 +130,14 @@ def main():
     parser.add_argument("--image", type=Path, default=ROOT / "out/ms43pi.img")
     parser.add_argument("--size-mib", default="auto")
     parser.add_argument("--flasher-deb", type=Path)
+    parser.add_argument("--wifi", action="store_true", help="Test WPA2 and SSH on two isolated virtual radios")
     args = parser.parse_args()
     package = args.flasher_deb.read_bytes() if args.flasher_deb else b""
     (ROOT / ".build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / ".build") as directory:
         work = Path(directory)
-        cmdline, expected = prepare(work, args.image, package, args.size_mib)
+        wifi = virtual_wifi() if args.wifi else None
+        cmdline, expected = prepare(work, args.image, package, args.size_mib, wifi=wifi)
         for cycle in (1, 2):
             boot(work, cmdline, expected, cycle)
 

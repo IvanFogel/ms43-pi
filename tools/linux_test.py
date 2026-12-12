@@ -4,6 +4,7 @@ import argparse
 import io
 import os
 from pathlib import Path
+import secrets
 import shutil
 import subprocess as sp
 import sys
@@ -11,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
-from install import sha
+from install import sha, wifi_profile
 from seed import BootVolume, unpack, set_capacity
 
 BASE_SHA = "3db3aaee83a82db1f4988b7f486d3768318dd75af1a20af13a507196364b499e"
@@ -38,7 +39,7 @@ ethernets:
 """
 
 
-def verify(work, expected_package):
+def verify(work, expected_package, wifi=None):
     """Independently reconstruct the write using the random card identity, then compare every byte."""
     target = work / "removable.raw"
     expected = work / "expected.img"
@@ -47,8 +48,10 @@ def verify(work, expected_package):
         metadata, package = unpack(io.BytesIO(BootVolume(media).read(b"MS43    DAT")))
         if package != expected_package:
             raise ValueError("Unexpected optional package")
+        if metadata.get("wifi") != wifi:
+            raise ValueError("Unexpected Wi-Fi profile")
         # Preserve the installer's JSON field order for a byte-for-byte reconstruction.
-        pair = {key: value for key, value in metadata.items() if key in {"name", "code", "machine"}}
+        pair = {key: value for key, value in metadata.items() if key in {"name", "code", "machine", "wifi"}}
         BootVolume(output).provision(pair, package)
         set_capacity(output, SIZE >> 20)
         output.seek(0)
@@ -73,8 +76,12 @@ def exercise(work, base, imager, package):
     run(imager, "--appimage-extract", stdout=sp.DEVNULL)
     (work / "squashfs-root").rename(media / "imager")
     shutil.copyfile(ROOT / "tests/linux-guest.sh", media / "check.sh")
+    wifi = None
     if package:
         (media / "fixture.deb").write_bytes(package)
+        name, password = 'Test "Wi-Fi" #42', secrets.token_urlsafe(27)
+        (media / "wifi-test").write_text(name + "\n" + password)
+        wifi = wifi_profile(name, password, "SE")
     for name in ("media.raw", "removable.raw"):
         with (work / name).open("xb") as file:
             file.truncate(2 << 30)
@@ -100,7 +107,9 @@ def exercise(work, base, imager, package):
         print("\n".join(line[:160] for line in log.splitlines() if
                         any(tag in line for tag in ("MS43_", "error", "Error", "failure", "failed")))[-1000:])
         raise RuntimeError("The Linux guest did not complete verification")
-    verify(work, package)
+    if wifi and "MS43_WIFI_PROMPTS_OK" not in log:
+        raise ValueError("Missing hidden Wi-Fi prompts")
+    verify(work, package, wifi)
 
 
 def main():

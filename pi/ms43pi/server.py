@@ -31,7 +31,22 @@ def sync_clock(epoch, flashing):
     return abs(time.time() - epoch - (time.monotonic() - start)) <= 3
 
 
-def wired_login():
+def interface_address(interface):
+    try:
+        if Path(f"/sys/class/net/{interface}/carrier").read_text().strip() != "1":
+            return ""
+        data = sp.check_output(["ip", "-j", "-4", "addr", "show", "dev", interface],
+                               stderr=sp.DEVNULL, timeout=1)
+        ips = [ipaddress.IPv4Address(entry["local"]) for dev in json.loads(data)
+               for entry in dev["addr_info"] if entry["family"] == "inet"]
+        if ips:
+            return str(min(ips, key=lambda a: a.is_link_local))
+    except (OSError, sp.SubprocessError, KeyError, TypeError, ValueError):
+        pass
+    return ""
+
+
+def ssh_status():
     """Report a public key via authenticated Bluetooth. No network connection is made."""
     try:
         key = Path("/run/ms43-ssh.pub").read_text().split()
@@ -43,18 +58,11 @@ def wired_login():
     except (OSError, ValueError, IndexError):
         return {}
     fingerprint = base64.b64encode(hashlib.sha256(raw).digest()).decode().rstrip("=")
-    result = {"fingerprint": "SHA256:" + fingerprint, "address": ""}
-    try:
-        if Path("/sys/class/net/eth0/carrier").read_text().strip() != "1":
-            return result
-        data = sp.check_output(["ip", "-j", "-4", "addr", "show", "dev", "eth0"],
-                               stderr=sp.DEVNULL, timeout=1)
-        ips = [ipaddress.IPv4Address(entry["local"]) for dev in json.loads(data)
-               for entry in dev["addr_info"] if entry["family"] == "inet"]
-        if ips:
-            result["address"] = str(min(ips, key=lambda a: a.is_link_local))
-    except (OSError, sp.SubprocessError, KeyError, TypeError, ValueError):
-        pass
+    result = {"fingerprint": "SHA256:" + fingerprint, "address": interface_address("eth0")}
+    # Older cards and cards without a Wi-Fi profile keep the original response.
+    # The logger can stat the root-only configuration but cannot open it.
+    if Path("/run/ms43-card/wifi.conf").is_file():
+        result["wifiAddress"] = interface_address("wlan0")
     return result
 
 
@@ -91,7 +99,7 @@ class Session:
         e, t = self.engine, self.transfer
         if op == "status":
             if time.monotonic() >= self.next_login_check:
-                self.login = wired_login()
+                self.login = ssh_status()
                 self.next_login_check = time.monotonic() + 10
             return dict(**e.status(), storage=storage(e.lib.base), uptime=int(time.monotonic()),
                         ssh=self.login, release=running_release())

@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from dataclasses import dataclass
+import getpass
 import hashlib
 import json
 import lzma
@@ -14,11 +15,12 @@ import subprocess as sp
 import sys
 import tempfile
 import urllib.request
+import warnings
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from seed import BootVolume, FLASHER_SHA, FLASHER_URL, generate, set_capacity
+from seed import BootVolume, COUNTRIES, FLASHER_SHA, FLASHER_URL, generate, set_capacity
 from qrcodegen import QrCode
 
 
@@ -234,6 +236,43 @@ def choose_size(value, minimum, maximum, ask=input):
     return int(value)
 
 
+def wifi_profile(ssid, password, country):
+    """Derive a WPA2 key locally. Never put the original passphrase on the card."""
+    try:
+        name, secret = ssid.encode("utf-8"), password.encode("utf-8")
+    except UnicodeError:
+        raise ValueError("Wi-Fi settings need valid UTF-8 text") from None
+    if not 1 <= len(name) <= 32 or any(byte < 32 or byte == 127 for byte in name):
+        raise ValueError("Wi-Fi SSID must contain 1 to 32 UTF-8 bytes without control characters")
+    country = country.strip().upper()
+    if country not in COUNTRIES:
+        raise ValueError("Enter the two-letter country code where the Pi will be used")
+    if re.fullmatch(r"[a-fA-F0-9]{64}", password):
+        psk = password.lower()
+    elif 8 <= len(secret) <= 63 and not any(byte < 32 or byte == 127 for byte in secret):
+        psk = hashlib.pbkdf2_hmac("sha1", secret, name, 4096, dklen=32).hex()
+    else:
+        raise ValueError("Use a Wi-Fi password of 8 to 63 UTF-8 bytes or a 64-digit hexadecimal key")
+    return {"ssid": name.hex(), "psk": psk, "country": country}
+
+
+def choose_wifi(ask=input, ask_secret=getpass.getpass):
+    print("\nOptional Wi-Fi for SSH uses WPA2-Personal. Ethernet remains available.")
+    ssid = ask("Wi-Fi SSID, or Enter to skip: ")
+    if not ssid:
+        return None
+    country = ask("Two-letter country code for the Pi’s location (for example SE): ")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            password = ask_secret("Wi-Fi password (hidden): ")
+            if password != ask_secret("Repeat Wi-Fi password (hidden): "):
+                raise ValueError("Wi-Fi passwords did not match. No media were written.")
+        except getpass.GetPassWarning:
+            raise ValueError("A terminal that can hide your Wi-Fi password is required") from None
+    return wifi_profile(ssid, password, country)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--imager", type=Path, help="Imager CLI or desktop executable")
@@ -241,6 +280,9 @@ def main():
                         help="Set the total card image size, including data. Auto grows to the card at boot.")
     parser.add_argument("--dry-run", action="store_true", help="Verify and personalize a disposable copy only")
     parser.add_argument("--list", action="store_true", help="List eligible removable drives only")
+    network = parser.add_mutually_exclusive_group()
+    network.add_argument("--wifi", action="store_true", help="Prompt for optional Wi-Fi, including on a dry run")
+    network.add_argument("--no-wifi", action="store_true", help="Skip Wi-Fi setup and leave the radio disabled")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--flasher-deb", type=Path, help="Publisher's 1.6.1 AMD64 deb, for offline preparation")
     group.add_argument("--no-flasher", action="store_true", help="Prepare without the optional official package")
@@ -277,6 +319,11 @@ def main():
     print(f"Writing layout of {required // 1048576} MiB. " +
           ("Expands at first boot." if size_mib is None else "Remaining space stays unallocated."))
     pair = generate()
+    if args.wifi or (not args.no_wifi and not args.dry_run and sys.stdin.isatty()):
+        wifi = choose_wifi()
+        if wifi:
+            pair["wifi"] = wifi
+            print("Wi-Fi enabled. Keep the card private. It contains a network key.")
     with tempfile.TemporaryDirectory(prefix="ms43-") as tmp:
         if shutil.disk_usage(tmp).free < required + (64 << 20):
             raise ValueError(f"Free at least {required//1048576 + 64} MiB in the temporary directory first")
@@ -288,6 +335,8 @@ def main():
             return
         write(cli, target, output, digest)
     pairing_screen(pair, not args.no_flasher)
+    if "wifi" in pair:
+        print("After connecting over Bluetooth, see Settings → SSH for the Pi’s Wi-Fi address.")
 
 
 if __name__ == "__main__":

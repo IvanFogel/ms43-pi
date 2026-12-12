@@ -66,7 +66,7 @@ internal data class Pi(
     val logError: String? = null, val uptime: Long = 0, val selected: String = "",
     val adapters: List<Adapter> = emptyList(), val licence: Licence = Licence(),
     val history: List<Sample> = emptyList(), val sampleTime: Long? = null,
-    val wiredAddress: String = "", val sshFingerprint: String = "",
+    val wiredAddress: String = "", val wifiAddress: String? = null, val sshFingerprint: String = "",
     val power: Power = Power(),
     val release: Release? = null,
     val sequence: Long = -1L
@@ -232,6 +232,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
                 power = readPower(info.optJSONObject("power")),
                 release = readRelease(info.optJSONObject("release")),
                 wiredAddress = ssh?.optString("address").orEmpty(),
+                wifiAddress = ssh?.optional("wifiAddress"),
                 sshFingerprint = ssh?.optString("fingerprint").orEmpty(),
                 adapters = info.getJSONArray("adapters").objects().map { Adapter(it.getString("key"), it.getString("label")) },
                 licence = Licence(lic.getString("state"), lic.optional("hardware"), lic.getBoolean("staged"),
