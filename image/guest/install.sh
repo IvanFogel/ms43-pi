@@ -95,7 +95,12 @@ python3 - <<'PY'
 import json
 c = json.load(open("/tmp/catalogue"))
 assert c["variants"] == ["ms43x"] and len(c["channels"]) == 96
-assert c["baseMapCount"] == 124 and [m["Index"] for m in c["overlayMaps"]] == list(range(143))
+assert c["baseMapCount"] == 124 and c["maxWrite"] == 64
+for label, count in (("10.4", 143), ("10.5", 143), ("11.0", 151), ("11.1", 183)):
+    assert [m["Index"] for m in c["overlays"][label]["maps"]] == list(range(count))
+fw04 = c["overlays"]["11.1"]
+assert fw04["magic"] == 0xC0DC and fw04["budget"] == 1264
+assert [m["Bytes"] for m in fw04["maps"][151:]] == [80, 144, 208, 272] * 8
 PY
 systemd-analyze verify ms43.service ms43-provision.service bluetooth.service ms43-login.service ms43-ssh.socket ms43-ssh@.service ms43-board.service ms43-wifi.service ms43-wifi-ssh.socket ms43-wifi-ssh@.service
 dpkg-query -W -f='${binary:Package}\t${Version}\n' >/usr/share/ms43-packages.tsv

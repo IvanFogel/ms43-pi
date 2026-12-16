@@ -1,0 +1,41 @@
+diff --git a/src/MS43Logger.Core/Ds2Session.cs b/src/MS43Logger.Core/Ds2Session.cs
+index 5765203..6ca3938 100644
+--- a/src/MS43Logger.Core/Ds2Session.cs
++++ b/src/MS43Logger.Core/Ds2Session.cs
+@@ -301 +301,3 @@ public sealed class Ds2Session : IDisposable, IPayloadSource, IDs2Line
+-        for (var index = 0; index < count; index++)
++        // Read only the remainder of this frame. A port can return a short block
++        // or time out between blocks without losing the bytes already received.
++        while (count > 0 && DateTime.UtcNow <= deadline)
+@@ -303 +305,8 @@ public sealed class Ds2Session : IDisposable, IPayloadSource, IDs2Line
+-            if (!TryReadByte(deadline, out var value))
++            try
++            {
++                var read = _port.Read(buffer, offset, count);
++                if (read <= 0) return false;
++                offset += read;
++                count -= read;
++            }
++            catch (TimeoutException)
+@@ -305 +313,0 @@ public sealed class Ds2Session : IDisposable, IPayloadSource, IDs2Line
+-                return false;
+@@ -307,2 +314,0 @@ public sealed class Ds2Session : IDisposable, IPayloadSource, IDs2Line
+-
+-            buffer[offset + index] = (byte)value;
+@@ -311 +317 @@ public sealed class Ds2Session : IDisposable, IPayloadSource, IDs2Line
+-        return true;
++        return count == 0;
+@@ -412,0 +419,10 @@ public interface ISerialPortAdapter : IDisposable
++    /// <summary>Read up to count bytes, returning the number received. Byte-only adapters need no changes.</summary>
++    int Read(byte[] buffer, int offset, int count)
++    {
++        if (count == 0) return 0;
++        var value = ReadByte();
++        if (value < 0) return 0;
++        buffer[offset] = (byte)value;
++        return 1;
++    }
++
+@@ -475,0 +492,2 @@ public sealed class SerialPortAdapter : ISerialPortAdapter
++    public int Read(byte[] buffer, int offset, int count) => _port.Read(buffer, offset, count);
++

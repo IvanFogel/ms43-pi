@@ -2,6 +2,21 @@
 
 This is a development build. Standard verification ends with read-only checks. The [separate programming test](#authorized-spare-ecu-test) used one spare MS43 on a bench. No engine ran. These results establish communication and data integrity only.
 
+## Firmware 0.4 and Android Maps · 16 December 2026
+
+The [firmware v0.5.0 release](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) provides the optional H4SW three-slot extension for firmware 0.4. The Tuner reports overlay 11.1. The checks below use simulated ECU responses or emulated firmware. They provide no engine or vehicle validation. The physical ECU results further down this page are for earlier software.
+
+| Check | Result |
+|---|---|
+| Catalogue and logger | The host tests matched the assembled table digests for 10.4, 10.5, 11.0 and 11.1. The new layout has 183 catalogue entries and a 1,264-byte live pool. The separate 96-channel logging definition is unchanged. |
+| Native Tuner | The desktop opened both three-slot BIN/XDF pairs and navigated all six workspaces. The packaged decoder matched all 42 switchable definitions in each extra slot. No calibration or XDF is included. |
+| Map switching | A pseudo-terminal connected the actual Pi logger code to a local [MS43 Emulator](https://github.com/raph559/MS43_EMULATOR/tree/aa4736dbe86b5334662fe4f966905f082df6fb49) harness. It supplied synthetic sensor samples and read emulated memory. The assembled firmware ran the steering and selector routines. The logger followed 1 → 2 → 3 → 1 on wheel firmware and verified the same sequence through the isolated bench selector. |
+| Refusals | Synthetic tests covered pedal and wheel modes, mismatched markers, corrupt slot words and catalogue data, expired or reused confirmations, changed slots, reconnects, voltage alarms, movement, nonzero RPM, live edits, desktop ownership, refused requests and conflicting readback. A failed selection was never retried automatically. |
+| Signed APK | Android 15 accepted dev.8 over dev.7. Signing certificate and permissions matched. On a virtual Pi over emulated Bluetooth Classic, the app cancelled a change, then selected 2, 3 and 1 while the same log grew. Disconnecting Bluetooth during a confirmation cleared the slot and the dialog. Reconnection showed the original slot without sending the pending request. |
+| Serial timing | In six host trials on an immediate-response pseudo-terminal, four checks expired before [the block read change](https://github.com/raph559/MS43_TUNER/pull/11). Afterwards all six completed in 161–168 ms. This measures a simulated transaction, including selection and readback. Actual cable latency is unmeasured. |
+
+On Linux, the upstream Tuner suite had the same seven failures with and without the serial change. Six expected Windows path formatting and one checked the performance view at 1024 × 680. The modified run passed 1,410 tests and skipped 178 with owner-specific files absent. The two new serial tests passed. These results use the CRLF checkout of the bundled upstream definition. The Pi application omits that file.
+
 ## Results on 12 December 2026
 
 | Area | Evidence | Remaining test |
@@ -171,6 +186,8 @@ python3 tools/link_test.py --size-mib 1792 --flasher-deb /path/to/ms4x-flasher_1
 The test bridges only the simulated radio to BlueZ. A separate synthetic serial fixture supplies MS43X001 responses. No physical adapter is accessible to the guest. The log shows CSV counts, active sessions, bond counts and desktop state. Use the temporary name and code to pair. Check Dashboard, download a CSV, upload synthetic BIN/XDF files, open Tuner, interrupt Bluetooth and resume the same desktop. Close the program in its desktop. For activation testing, use a throwaway invalid fixture. Do not reuse a licence from another machine.
 
 Use Settings to shut down the Pi. The test starts the same virtual SD-Card again and keeps the simulated Bluetooth controller. Confirm automatic reconnection and retention of the imported state. Reopen Flasher, identify the simulated unit and check that the invalid licence cannot lead to Activated. Shut down the Pi again to end the test. The test SD-Card and code are discarded.
+
+To test the Maps UI, run `python3 tools/link_test.py --maps --cycles 1 --size-mib min` on a disposable board with the signed APK installed on the test emulator. This option injects only a synthetic stopped ECU. Confirm the three numbered slots, cancel a change and check that the active slot stays the same. Change to another slot and wait for readback. Disable Bluetooth with a confirmation open and check that no change occurs after reconnection. These files are never part of the blank image.
 
 ### Optional camera check
 

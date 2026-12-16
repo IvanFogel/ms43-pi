@@ -1,8 +1,8 @@
 ; Copyright (C) 2026 raph559. GPL-3.0, as a modification of MS43X001 (MS4X project, GPL-3.0).
 ; SPDX-License-Identifier: GPL-3.0-only
-; https://github.com/raph559/MS43X001_CUSTOM/blob/9f4f593e051a1f7ce1429203f2ce71dc1026f25b/overlay/src/live_overlay_v10.asm#L2464-L2589
+; https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/overlay/src/live_overlay_catalogue.inc#L1-L126
 ; https://github.com/ms4x-net/MS43X-Custom-Firmware
-; On 2026-12-12 MS43 Pi contributors extracted the V10.4 byte map table below without altering its rows.
+; On 2026-12-16 MS43 Pi contributors extracted the shared byte map table below without altering its rows.
 
 ; The catalogue: flash page, page offset, bytes, flags.
 tables:

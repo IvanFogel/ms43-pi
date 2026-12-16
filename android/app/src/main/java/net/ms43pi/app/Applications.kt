@@ -73,6 +73,7 @@ internal fun TuningScreen(garage: Garage, pi: Pi, files: () -> Unit) {
                     }
                 }
                 Detail(active.third)
+                if (page == "tune" || page == "live") Detail("For three slots, use the XDF generated with your BIN.")
                 if (page == "live" || page == "fun") Detail("Review firmware compatibility in Tuner before making changes.", Warn)
             }
         }

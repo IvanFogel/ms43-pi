@@ -130,6 +130,7 @@ internal fun GarageApp(garage: Garage) {
                         when (tab) {
                             Tab.Dashboard -> DashboardScreen(garage, pi) { tab = Tab.Settings }
                             Tab.Logs, Tab.Files -> LibraryScreen(garage, pi, tab == Tab.Logs)
+                            Tab.Maps -> MapsScreen(garage, pi) { tab = Tab.Settings }
                             Tab.Tuning -> TuningScreen(garage, pi) { tab = Tab.Files }
                             Tab.Flashing -> FlashingScreen(garage, pi)
                             Tab.Settings -> SettingsScreen(garage, pi)
@@ -182,8 +183,9 @@ private fun Navigation(tab: Tab, select: (Tab) -> Unit) {
     HorizontalDivider(color = Line)
     BoxWithConstraints(Modifier.fillMaxWidth().background(Color(0xFF11171E))) {
         val scale = LocalDensity.current.fontScale
-        val perLine = if (maxWidth.value / scale >= 348) 6 else 3
-        val small = perLine == 3 || maxWidth > 580.dp
+        val perLine = if (maxWidth.value / scale >= 350) Tab.entries.size else 4
+        val shortLabel = maxWidth.value / scale / perLine < 66
+        val small = perLine == 4 || maxWidth > 580.dp
         Column {
             for (row in Tab.entries.chunked(perLine)) {
                 Row(Modifier.fillMaxWidth()) {
@@ -197,7 +199,8 @@ private fun Navigation(tab: Tab, select: (Tab) -> Unit) {
                                 NavIcon(item, color)
                                 Spacer(Modifier.height(4.dp))
                             }
-                            Text(item.name, color = color, fontWeight = FontWeight.SemiBold,
+                            Text(if (item == Tab.Dashboard && shortLabel) "Dash" else item.name,
+                                color = color, fontWeight = FontWeight.SemiBold,
                                 fontSize = if (small) 13.sp else 11.sp, maxLines = 1)
                         }
                     }
@@ -224,6 +227,13 @@ private fun NavIcon(tab: Tab, color: Color) {
             Tab.Logs -> {
                 line(3, 5, 3, 20); line(3, 20, 22, 20)
                 line(6, 14, 11, 8); line(11, 8, 15, 13); line(15, 13, 21, 4)
+            }
+            Tab.Maps -> {
+                line(4, 17, 20, 17)
+                for (x in listOf(4, 12, 20)) {
+                    line(x, 17, x, 12)
+                    drawCircle(color, 2.5f*s, p(x, 7), style = if (x == 12) androidx.compose.ui.graphics.drawscope.Fill else stroke)
+                }
             }
             Tab.Tuning -> for ((x, y) in listOf(4 to 9, 12 to 15, 20 to 6)) {
                 line(x, 3, x, y-3); line(x, y+3, x, 21)

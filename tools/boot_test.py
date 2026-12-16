@@ -19,7 +19,7 @@ MIB = 1024 * 1024
 CAPACITY = 8192 * MIB
 
 
-def prepare(work, image, package, mode, link=False, wifi=None):
+def prepare(work, image, package, mode, link=False, wifi=None, maps=False):
     if not image.is_file() or image.is_symlink():
         raise ValueError("An ordinary, unpersonalized .img file is required")
     size = choose_size(mode, image.stat().st_size, CAPACITY)
@@ -41,6 +41,9 @@ def prepare(work, image, package, mode, link=False, wifi=None):
     sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests" / test, "::CHECK.SH"], check=True)
     if link:
         sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests/simulated_adapter.py", "::FIXTURE.PY"], check=True)
+        if maps:
+            sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests/map_fixture.py", "::MAPS.PY"], check=True)
+            cmdline += " ms43.maps=bench"
     if wifi:
         sp.run(["mcopy", "-o", "-i", fs, ROOT / "tests/wifi-guest.sh", "::WIFI.SH"], check=True)
 

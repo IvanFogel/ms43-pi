@@ -110,6 +110,7 @@ def main():
     parser.add_argument("--size-mib", default="auto")
     parser.add_argument("--wifi", action="store_true", help="Include an isolated WPA2 network and SSH check")
     parser.add_argument("--cycles", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--maps", action="store_true", help="Simulate an isolated three-slot ECU at zero speed and RPM")
     parser.add_argument("--show-code", action="store_true", help="Display the temporary AVD pairing code on a private terminal")
     parser.add_argument("--camera-fixture", metavar="EMULATOR",
                         help="Create a temporary QR camera frame, then wait for e.g. emulator-5580")
@@ -122,7 +123,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="link-", dir=ROOT / ".build") as directory:
         work = Path(directory)
         cmdline, _ = prepare(work, ROOT / "out/ms43pi.img", package, args.size_mib, link=True,
-                             wifi=virtual_wifi() if args.wifi else None)
+                             wifi=virtual_wifi() if args.wifi else None, maps=args.maps)
         with (work / "card.img").open("rb") as f:
             seed, _ = unpack(io.BytesIO(BootVolume(f).read(b"MS43    DAT")))
         print("Disposable SD-Card", directory, flush=True)

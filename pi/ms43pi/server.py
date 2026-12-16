@@ -6,6 +6,7 @@ import json
 import logging
 from pathlib import Path
 import re
+import secrets
 import socket
 import subprocess as sp
 import threading
@@ -87,6 +88,7 @@ class Session:
         self.viewer = None
         self.login = {}
         self.next_login_check = 0
+        self.map_link = secrets.token_hex(8)
 
     def detach(self):
         if self.viewer:
@@ -122,6 +124,8 @@ class Session:
             return t.cancel()
         if op == "adapter":
             return e.choose(cmd["key"])
+        if op in ("mapStatus", "selectMap"):
+            return e.map_command(cmd, self.map_link)
         if op == "desktop":
             return e.desktop(cmd["mode"], cmd)
         if op == "attach":

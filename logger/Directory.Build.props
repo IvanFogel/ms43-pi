@@ -3,7 +3,7 @@
     <RuntimeIdentifiers>linux-arm64;linux-x64</RuntimeIdentifiers>
     <!-- A source archive should produce the same assemblies outside this Git worktree. -->
     <Deterministic>true</Deterministic>
-    <InformationalVersion>0.2.0-ms43pi</InformationalVersion>
+    <InformationalVersion>0.5.0-ms43pi+08c1855</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

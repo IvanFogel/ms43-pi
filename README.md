@@ -18,13 +18,23 @@ An offline logger and Android companion for the Siemens MS43. The logger runs on
 
 See the [test record and limitations](docs/VERIFICATION.md) before connecting hardware.
 
+## Firmware 0.4 and map switching
+
+The [v0.5.0 release of MS43X001_CUSTOM](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) calls its live tuning firmware **0.4**. Tuner identifies it as **overlay 11.1**. The Pi also supports overlay 10.4, 10.5 and 11.0. Updating the Pi or APK leaves ECU firmware untouched. No ECU BIN or XDF is included.
+
+Open **Maps** while the standalone logger has the cable. On three-slot firmware the highlighted number is the slot read back from the ECU. A menu preview does not move the highlight. Steering-wheel and pedal builds use their own controls. On a single-map build or if the connection goes stale, the app leaves the slot unknown.
+
+**Isolated bench only.** The [optional diagnostic selector](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/docs/map-switch.md) lets a bench fixture without wheel buttons change slots over the cable. With the engine stopped, speed zero, menu closed and live edits cleared, tap a different slot and confirm. The Pi checks the firmware and reads the slot back. A change affects RAM and leaves flash untouched. The three slots initially contain equal values. VE tables are shared.
+
+The new Maps workflow has been tested with simulated ECU replies. No running engine or in-car test has been performed.
+
 ## Installation
 
 **[Step-by-step installation guide for Windows, Linux and Android](INSTALL.md)** · [Build from source](docs/BUILD.md) · [Troubleshooting](INSTALL.md#troubleshooting)
 
 You need a Raspberry Pi 3B+, a **2 GB or larger SD-Card** (microSD) and reader, a USB K+DCAN cable, a stable bench supply and an Android 8 or newer phone with Bluetooth Classic. No monitor, keyboard or internet connection is required on the Pi.
 
-1. Get the complete **`MS43-Pi-dev.zip`** and its SHA-256 file from a trusted builder, or [build them](docs/BUILD.md). GitHub’s **Download ZIP** contains source code. It excludes the OS image and APK. Verify the kit, then extract the entire folder.
+1. Get the complete **`MS43-Pi-dev.zip`** and its SHA-256 file from the [experimental releases](https://github.com/IvanFogel/ms43-pi/releases), or [build them](docs/BUILD.md). GitHub’s **Download ZIP** contains source code. It excludes the OS image and APK. Verify the kit, then extract the entire folder.
 2. Install Python 3.11 or newer and [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Open a terminal in the extracted folder. On [Windows](#windows) use Administrator PowerShell. On [Linux](#linux) unmount the SD-Card first.
 3. [Run the installer](#prepare-an-sd-card). Select the SD-Card, choose its size, optionally enter Wi-Fi details and confirm the exact erase phrase. **All data on that SD-Card will be erased.** Wait for verification and save the Bluetooth name and code privately.
 4. [Install the APK and pair](#pair-offline). Insert the SD-Card with the Pi off, connect the USB cable and power up. Pair in Android Bluetooth settings, then scan the installer QR or type the code in **MS43 Pi → Settings**. Tap **Connect securely**.
@@ -43,9 +53,11 @@ This is the default for the MS43 Pi development image. A custom build can use a 
 
 ## Credits and licence
 
-**[raph559](https://github.com/raph559)** created [MS43 Tuner](https://github.com/raph559/MS43_TUNER/tree/v0.2.0). We use its decoder for standalone recording and run its tuning workspaces on the Pi. The **[MS4X Dev Team](https://github.com/ms4x-net)** created the [MS43X001 logging definition](https://github.com/ms4x-net/MS43X-Custom-Firmware/blob/8782120b1917205728be0935c56f58d87f26e823/MS43X001/definitions/Siemens_MS43_MS43X001_Logging.adx) behind the dashboard and logger.
+**[raph559](https://github.com/raph559)** created [MS43 Tuner](https://github.com/raph559/MS43_TUNER/tree/v0.5.0). We use its decoder for standalone recording and run its tuning workspaces on the Pi. The **[MS4X Dev Team](https://github.com/ms4x-net)** created the [MS43X001 logging definition](https://github.com/ms4x-net/MS43X-Custom-Firmware/blob/8782120b1917205728be0935c56f58d87f26e823/MS43X001/definitions/Siemens_MS43_MS43X001_Logging.adx) behind the dashboard and logger.
 
-We generate Tuner’s 124 base map entries from [raph559’s V10.4 live overlay table](https://github.com/raph559/MS43X001_CUSTOM/blob/9f4f593e051a1f7ce1429203f2ce71dc1026f25b/overlay/src/live_overlay_v10.asm#L2464-L2589), based on [MS4X’s MS43X001 firmware](https://github.com/ms4x-net/MS43X-Custom-Firmware). Both kits include the [source and offline generator](docs/BUILD.md#live-overlay-catalogue). Thanks also to raph559 for the [MS43 emulator](https://github.com/raph559/MS43_EMULATOR).
+We generate Tuner’s 124 base map entries from [raph559’s firmware 0.4 live overlay table](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/overlay/src/live_overlay_catalogue.inc#L1-L126), based on [MS4X’s MS43X001 firmware](https://github.com/ms4x-net/MS43X-Custom-Firmware). Both kits include the [source and offline generator](docs/BUILD.md#live-overlay-catalogue). Thanks also to raph559 for the [MS43 emulator](https://github.com/raph559/MS43_EMULATOR).
+
+[HRT Performance](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199) created the R1.2 map switch. [IvanFogel integrated it with firmware 0.4](https://github.com/raph559/MS43X001_CUSTOM/pull/2). See the [original MIT notice](notices/HRT-MIT.txt).
 
 The Android viewer uses [noVNC](https://github.com/novnc/noVNC) and [pako](https://github.com/nodeca/pako). The installer generates QR codes with [Project Nayuki’s library](https://www.nayuki.io/page/qr-code-generator-library). Android scans them with [ZXing](https://github.com/zxing/zxing) and [JourneyApps’ Android integration](https://github.com/journeyapps/zxing-android-embedded). See the [complete credits, source links and licence notices](notices/THIRD_PARTY.md) and [changes to MS43 Tuner](notices/TUNER_CHANGES.md). The APK also includes offline notices under **Settings → Credits and licences**.
 
@@ -162,12 +174,13 @@ Avoid ECU writes on unstable power. Lowering the clock may reduce load, but the 
 
 After repeated controller reset timeouts the Pi can reinitialise its stalled onboard Bluetooth UART. This keeps the USB adapter, recording process and desktop session in place. The phone reconnects using its saved credentials.
 
-## Use the six tabs
+## App tabs
 
 | Tab | What to do |
 | --- | --- |
 | Dashboard | Choose Engine, Fuel, Ignition or VANOS. Edit the preset using the full list of 96 channels. Tap a gauge to graph it. Stale and unavailable readings are marked. Target AFR is the ECU command. This definition has no measured AFR. |
 | Logs | Browse recorded sessions by duration and size. Download a CSV through Android's document picker. The app verifies the saved copy by SHA-256. A download of an active session is a snapshot. |
+| Maps | Check the [active slot](#firmware-04-and-map-switching). Close Tuner or Flasher inside its desktop to return the cable to the logger. |
 | Tuning | Open Tune, Compare, Live sensors, Live tuning, Performance or Fun in the actual Pi application. Upload a 512 KiB BIN and matching XDF for table editing. Compare uses a second full BIN. The available live controls depend on ECU firmware. |
 | Flashing | Start the official program, use the activation steps below, or resume its existing session. Starting the viewer does not initiate a read or a write. |
 | Files | Transfer 64 KiB calibration or 512 KiB full BINs, XDFs up to 32 MiB and saved reads. Choose the Pi's Files or Reads directory when saving in the desktop. Use short filenames with letters, digits, spaces, dots, underscores, hyphens or parentheses. |
@@ -177,7 +190,7 @@ The logger starts without the phone when a compatible ECU responds. Elapsed time
 
 Opening a desktop hands it exclusive control of USB. In Tuner, the appliance records incoming samples independently of Tuner’s own **Start log** control. Look for **Recording** in the Android app and confirm the current drive under **Logs**. Flasher suspends logging.
 
-For **Tuning → Live tuning**, use a fresh 512 KiB read from the connected ECU and an XDF that matches that firmware. Look for the detected overlay version before relying on live controls. On the bench 3B+ at 900 MHz, allow roughly 90 seconds from launch for detection. A successful connection only establishes communication.
+For **Tuning → Live tuning**, use a fresh 512 KiB read from the connected ECU and an XDF that matches that firmware. For three slots, use the XDF generated with that BIN. Verify the detected version and active slot before editing. A successful connection only establishes communication.
 
 Use the viewer toolbar for landscape, zoom, touch and keyboard. When zoomed, drag with **Pan on** and switch to **Pan off** to tap controls. Leaving the viewer or losing Bluetooth leaves the desktop running. To release USB, finish any operation and close the program **inside the desktop**. The standalone logger resumes. Use **Settings → Shut down Pi** before disconnecting power.
 

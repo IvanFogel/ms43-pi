@@ -22,7 +22,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal enum class Tab { Dashboard, Logs, Tuning, Flashing, Files, Settings }
+internal enum class Tab { Dashboard, Logs, Maps, Tuning, Flashing, Files, Settings }
 internal val presets = linkedMapOf(
     "Engine" to listOf("N", "VS", "TCO", "TOIL", "VB"),
     "Fuel" to listOf("AFTARGET", "LAM1", "LAM2", "TIADFAC1", "TIADFAC2", "TIADADD1", "TIADADD2", "TIAVG"),
@@ -68,6 +68,7 @@ internal data class Pi(
     val history: List<Sample> = emptyList(), val sampleTime: Long? = null,
     val wiredAddress: String = "", val wifiAddress: String? = null, val sshFingerprint: String = "",
     val power: Power = Power(),
+    val mapSwitch: Boolean = false,
     val release: Release? = null,
     val sequence: Long = -1L
 ) {
@@ -94,6 +95,8 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
     val notice = MutableStateFlow("")
     val progress = MutableStateFlow("")
     val viewer = MutableStateFlow<String?>(null)
+    private val _switching = MutableStateFlow(false)
+    val switching = _switching.asStateFlow()
     val peers = MutableStateFlow<List<Peer>>(emptyList())
     val storedAddress = MutableStateFlow<String?>(null)
     private var reconnect: Job? = null
@@ -230,6 +233,7 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
                 warning = disk.getBoolean("warning"), uptime = info.getLong("uptime"),
                 selected = info.getString("selected"),
                 power = readPower(info.optJSONObject("power")),
+                mapSwitch = info.opt("mapSwitch") == true,
                 release = readRelease(info.optJSONObject("release")),
                 wiredAddress = ssh?.optString("address").orEmpty(),
                 wifiAddress = ssh?.optional("wifiAddress"),
@@ -245,6 +249,32 @@ internal class Garage(private val app: Application) : AndroidViewModel(app) {
             is RemoteError, is IllegalArgumentException, is IllegalStateException, is IOException ->
                 e.message?.take(160) ?: "Operation failed"
             else -> "Operation failed. Check the Pi connection."
+        }
+    }
+
+    fun switchMap(remote: Connection, adapter: String, reading: MapReading, change: MapChange) {
+        if (!_switching.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                val latest = pi.value
+                if (remote !== connection || latest.selected != adapter ||
+                    reading.change(latest, SystemClock.elapsedRealtime(), change.target) != change) {
+                    notice.value = "Map status changed. Check the active slot again."
+                    return@launch
+                }
+                val reply = remote.request("selectMap", change.options())
+                if (remote === connection) {
+                    notice.value = if (readMap(reply, SystemClock.elapsedRealtime()).verified(change.target))
+                        "Slot ${change.target} verified by the ECU."
+                    else "Change unconfirmed. Check the active slot."
+                }
+            } catch (e: RemoteError) {
+                report(e)
+            } catch (e: Exception) {
+                if (e !is CancellationException) notice.value = "Change unconfirmed. Check the active slot."
+            } finally {
+                _switching.value = false
+            }
         }
     }
 

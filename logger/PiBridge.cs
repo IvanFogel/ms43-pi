@@ -1,4 +1,4 @@
-// MS43 Pi contributors, 2026-12-12. Integration for raph559/MS43_TUNER v0.2.0.
+// MS43 Pi contributors, 2026-12-16. Integration for raph559/MS43_TUNER 08c1855.
 // SPDX-License-Identifier: GPL-3.0-only
 // The logger and desktop use the same decoder and emit the same sample stream.
 using System;
@@ -33,13 +33,24 @@ internal static class PiBridge
     {
         var definition = BundledDefinitions.Load("ms43x");
         using var cancel = new CancellationTokenSource();
-        _ = Task.Run(() => { Console.ReadLine(); cancel.Cancel(); });
+        var maps = new PiMaps();
+        _ = Task.Run(() => {
+            try
+            {
+                while (Console.ReadLine() is { } line && line.StartsWith("@map ", StringComparison.Ordinal))
+                    maps.Submit(line[5..]);
+            }
+            finally { cancel.Cancel(); }
+        });
         try
         {
             using var session = Ds2Session.Create(definition, port);
             session.Connect();
             var logger = new LiveLogger();
-            logger.SampleReceived += (_, sample) => Emit(sample);
+            logger.SampleReceived += (_, sample) => {
+                Emit(sample);
+                if (!cancel.IsCancellationRequested) maps.Poll(session, sample);
+            };
             logger.Failed += (_, error) => Console.Error.WriteLine("Poll stopped: " + error.GetType().Name);
             await logger.RunAsync(session, definition, definition.Values, cancel.Token);
             return cancel.IsCancellationRequested ? 0 : 1;
@@ -55,10 +66,17 @@ internal static class PiBridge
     internal static int Describe()
     {
         var def = BundledDefinitions.Load("ms43x");
+        var headers = new[] { (10, 4), (10, 5), (11, 0), (11, 1) }
+            .Select(v => new OverlayHeader(v.Item1, 0, 0, 0, 0, v.Item2))
+            .Where(OverlayProtocol.IsCurrent);
         Console.WriteLine(JsonSerializer.Serialize(new {
             variants = BundledDefinitions.Variants, channels = def.Values.Select(x => x.Id),
             sha256 = BundledDefinitions.Sha256("ms43x"),
-            baseMapCount = OverlayCatalogue.BaseMaps.Count, overlayMaps = OverlayCatalogue.Maps
+            baseMapCount = OverlayCatalogue.BaseMaps.Count, maxWrite = OverlayProtocol.MostWrite,
+            overlays = headers.ToDictionary(h => $"{h.Version}.{h.Minor}", h => new {
+                name = h.Name, magic = 0xC000 | OverlayProtocol.MagicLow(h),
+                budget = OverlayLayout.For(h).Budget, maps = OverlayCatalogue.For(h)
+            })
         }));
         return 0;
     }

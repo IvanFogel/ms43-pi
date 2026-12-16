@@ -7,7 +7,7 @@ KIT_GUIDES = ("LICENSE", "README.md", "INSTALL.md", "PRIVACY.md", "SECURITY.md",
               "docs/BUILD.md", "docs/VERIFICATION.md", "docs/RELEASE.md")
 ANDROID_NOTICES = ("Apache-2.0.txt", "ZXing-NOTICE.txt")
 PI_NOTICES = ("TUNER_CHANGES.md", "Avalonia-MIT.txt", "Inter-OFL.txt", "MicroCom-MIT.txt",
-              "Tmds.DBus-MIT.txt")
+              "Tmds.DBus-MIT.txt", "HRT-MIT.txt")
 ALL_NOTICES = (*ANDROID_NOTICES, *PI_NOTICES, "Gradle-NOTICE.txt", "THIRD_PARTY.md")
 
 

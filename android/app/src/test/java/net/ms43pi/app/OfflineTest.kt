@@ -11,6 +11,48 @@ import java.io.IOException
 import java.security.SecureRandom
 
 class OfflineTest {
+    @Test fun onlyFreshStationaryBenchReportsCanProposeAnotherSlot() {
+        val pi = Pi(connected = true, mapSwitch = true, owner = "logger", sampleTime = 5000)
+        val token = "A8DC04172B8AF176"
+        val data = json("mode" to "bench", "slot" to 3, "token" to token, "changed" to false)
+        val report = readMap(data, 5000)
+        val change = report.change(pi, 6000, 2)!!
+        assertEquals(3, change.options().getInt("expected"))
+        assertEquals(2, change.options().getInt("slot"))
+        assertEquals(token, change.options().getString("token"))
+        assertTrue(change.options().getBoolean("confirm"))
+        assertNull(report.change(pi, 6000, 3))
+        assertNull(report.change(pi, 6000, 4))
+        assertNull(report.change(pi.copy(sampleTime = 8000), 8000, 2))
+        for (blocked in listOf(pi.copy(owner = "flashing"), pi.copy(owner = "tuning"),
+            pi.copy(mapSwitch = false), pi.copy(sampleTime = null), pi.copy(connected = false),
+            pi.copy(power = Power(low = true)), pi.copy(power = Power(secondsAgo = 2)))) {
+            assertNull(report.change(blocked, 5100, 2))
+        }
+        for (mode in listOf("wheel", "pedal", "unknown", "unsupported", "other")) {
+            val view = readMap(data.put("mode", mode), 5100)
+            assertNull(view.change(pi, 5200, 2))
+            assertEquals(if (mode == "wheel" || mode == "pedal") 3 else null, view.slot)
+        }
+        data.put("mode", "bench")
+        for (bad in listOf("0", "0123456789abcdef", JSONObject.NULL, true)) {
+            assertNull(readMap(data.put("token", bad), 5100).change(pi, 5200, 2))
+        }
+    }
+
+    @Test fun mapSelectionNeedsAnExplicitVerifiedReplyAndNumericSlot() {
+        val response = json("mode" to "bench", "slot" to 2, "changed" to true)
+        assertTrue(readMap(response, 0).verified(2))
+        assertFalse(readMap(response, 0).verified(3))
+        assertFalse(readMap(response.put("changed", "true"), 0).verified(2))
+        response.put("changed", true)
+        assertFalse(readMap(response.put("mode", "wheel"), 0).verified(2))
+        response.put("mode", "bench")
+        for (bad in listOf("2", 2.4, 0, 4, JSONObject.NULL, true)) {
+            assertNull(readMap(response.put("slot", bad), 0).slot)
+        }
+    }
+
     @Test fun scannedCodeBeforeAndroidBondOffersPairingThenSelectsTheRightPi() {
         val name = "MS43Pi-0ABC432D"
         val unrelated = Peer("MS43Pi-AAAAAAAA", "a")

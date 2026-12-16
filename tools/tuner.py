@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a clean GPL-only export of Tuner v0.2.0, with the MS43 Pi integration."""
+"""Build the pinned, slot-aware MS43 Tuner for the Pi and the host test rig."""
 import argparse
 from pathlib import Path
 import shutil
@@ -10,13 +10,15 @@ from channels import ROOT, ADX, catalogue
 from credits import PI_NOTICES, copy_notices
 import overlay
 
-REV = "6152f7c83fd85b20de7371f29c10a096292617c9"
+REV = "08c18552047249063d06bacfa6c1431907410bdc"
 URL = "https://github.com/raph559/MS43_TUNER.git"
 DEFINITIONS = (ADX, "ms43x001_live_inputs.json", "ms43x001_map_use.json")
 BUILD = ROOT / ".build"
-TREE = BUILD / "tuner"
+TREE = BUILD / "tuner.git"
+PROJECTS = ("src/MS43Logger.Core", "src/MS43Logger.AvaloniaApp")
+BRIDGE = ("PiBridge.cs", "PiMaps.cs")
 SRC = BUILD / "tuner-source"
-CHANGE_NOTICE = "// Modified by MS43 Pi contributors on 2026-12-12. See TUNER_CHANGES.md. GPL-3.0-only."
+CHANGE_NOTICE = "Modified by MS43 Pi contributors on 2026-12-16. See TUNER_CHANGES.md. GPL-3.0-only."
 
 
 def run(*args, **kwargs):
@@ -31,14 +33,16 @@ def replace(path, old, new, count=1):
 
 
 def export():
-    if not (TREE / ".git").exists():
-        run("git", "clone", "--depth=1", "--branch", "v0.2.0", URL, TREE)
-    if run("git", "-C", TREE, "rev-parse", "HEAD", text=True, capture_output=True).stdout.strip() != REV:
+    if not TREE.exists():
+        run("git", "init", "--bare", "--quiet", TREE)
+    if sp.run(["git", "-C", TREE, "cat-file", "-e", REV], capture_output=True).returncode:
+        run("git", "-C", TREE, "fetch", "--depth=1", "--no-tags", URL, REV)
+    if run("git", "-C", TREE, "rev-parse", REV + "^{commit}", text=True, capture_output=True).stdout.strip() != REV:
         raise ValueError("Wrong upstream revision")
     if SRC.exists():
         shutil.rmtree(SRC)
     SRC.mkdir()
-    with sp.Popen(["git", "-C", TREE, "archive", REV, "src", "LICENSE", "NOTICE.md",
+    with sp.Popen(["git", "-C", TREE, "archive", REV, *PROJECTS, "LICENSE", "NOTICE.md",
                    *("definitions/" + name for name in DEFINITIONS)], stdout=sp.PIPE) as archive:
         with tarfile.open(fileobj=archive.stdout, mode="r|") as tf:
             tf.extractall(SRC, filter="data")
@@ -53,16 +57,26 @@ def export():
     (SRC / "definitions" / overlay.NAME).write_bytes(overlay.generate(SRC / overlay.TABLE))
     core = SRC / "src/MS43Logger.Core"
     app = SRC / "src/MS43Logger.AvaloniaApp"
-    shutil.rmtree(SRC / "src/MS43Logger.Cli")
     loader = core / "LiveTuning/OverlayCatalogue.cs"
-    replace(loader, '"live_overlay_v4_catalog.json"', f'"{overlay.NAME}"')
+    replace(loader, '"live_overlay_byte_maps.json"', f'"{overlay.NAME}"')
+    # The existing signed loader replaces two DLLs. Its apphost, resource URIs
+    # and immutable .deps.json must keep the original Pi assembly name.
+    project = app / "MS43Logger.AvaloniaApp.csproj"
+    replace(project, "<AssemblyName>MS43Tuner</AssemblyName>",
+            "<AssemblyName>MS43Logger.AvaloniaApp</AssemblyName>")
+    resources = {"App.axaml": 3, "App.axaml.cs": 1, "MainWindow.axaml": 1, "Views/MapWindow.axaml": 1}
+    for path, count in resources.items():
+        replace(app / path, "avares://MS43Tuner/", "avares://MS43Logger.AvaloniaApp/", count)
     for variant in ["22", "25", "30"]:
         replace(core / "BundledDefinitions.cs",
                 f'            ["b{variant}"] = "Siemens_MS43_Extended_Log_v2.9_M54B{variant}.adx",\n', '')
+    # Keep serial reads inside the current frame while draining buffered replies.
+    run("git", "apply", "--no-index", "--unidiff-zero", "--directory=" + str(SRC.relative_to(ROOT)),
+        "logger/ds2-block-reads.patch", cwd=ROOT)
     # Clock correction from the phone must never lengthen a timeout.
     replace(core / "Ds2Session.cs", "DateTime.UtcNow.AddMilliseconds(expectedResponse.ListenTimeout)",
             "Environment.TickCount64 + expectedResponse.ListenTimeout")
-    replace(core / "Ds2Session.cs", "DateTime.UtcNow <= deadline", "Environment.TickCount64 <= deadline", 3)
+    replace(core / "Ds2Session.cs", "DateTime.UtcNow <= deadline", "Environment.TickCount64 <= deadline", 4)
     replace(core / "Ds2Session.cs", "DateTime deadline", "long deadline", 3)
     vm = app / "MainWindowViewModel.cs"
     replace(vm, '"b22", "b25", "b30", "ms43x"', '"ms43x"')
@@ -79,11 +93,13 @@ def export():
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }""")
     for path in (loader, core / "BundledDefinitions.cs", core / "Ds2Session.cs", vm,
-                 app / "MainWindow.axaml.cs", app / "Program.cs"):
+                 app / "MainWindow.axaml.cs", app / "Program.cs", project, *(app / path for path in resources)):
         source = path.read_text(encoding="utf-8-sig")
-        path.write_text(CHANGE_NOTICE + "\n" + source, encoding="utf-8")
+        notice = "// " + CHANGE_NOTICE if path.suffix == ".cs" else f"<!-- {CHANGE_NOTICE} -->"
+        path.write_text(notice + "\n" + source, encoding="utf-8")
     shutil.copyfile(ROOT / "notices/TUNER_CHANGES.md", SRC / "TUNER_CHANGES.md")
-    shutil.copyfile(ROOT / "logger/PiBridge.cs", app / "PiBridge.cs")
+    for source in BRIDGE:
+        shutil.copyfile(ROOT / "logger" / source, app / source)
     shutil.copyfile(ROOT / "logger/Directory.Build.props", SRC / "src/Directory.Build.props")
     for folder in (app, core):
         shutil.copyfile(ROOT / "logger" / (folder.name + ".lock.json"), folder / "packages.lock.json")

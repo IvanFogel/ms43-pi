@@ -5,6 +5,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import queue
 import secrets
 import subprocess as sp
 import sys
@@ -125,6 +126,7 @@ class Engine:
         self.ready_file = self.run / "desktop.ready"
         self.poll_failed = False
         self.auto_probe = None
+        self.map_request = None
 
     def _samples(self, process):
         with process.stdout as out:
@@ -134,7 +136,52 @@ class Engine:
                         self.recorder.accept(json.loads(line[8:]))
                     except (ValueError, TypeError, AttributeError):
                         logging.warning("Invalid sample from logger")
+                elif line.startswith(b"@map "):
+                    pending = self.map_request
+                    if pending is None or process is not self.process:
+                        continue
+                    try:
+                        response = json.loads(line[5:])
+                        if response["id"] == pending[0] and isinstance(response["result"], dict):
+                            pending[1].put_nowait(response["result"])
+                    except (ValueError, KeyError, TypeError, queue.Full):
+                        logging.warning("Invalid slot reply from logger")
         self.recorder.close()
+
+    def map_command(self, cmd, link):
+        """One short exchange on the existing logger. Never take USB away from a desktop."""
+        with self.mutex:
+            proc = self.process
+            age = self.recorder.state()["age"]
+            if self.owner != "logger" or proc is None or proc.poll() is not None or age is None or age > 1500:
+                raise ValueError("Map switch needs a connected standalone logger.")
+            change = cmd["op"] == "selectMap"
+            request = dict(id=secrets.token_hex(8), link=link)
+            if change:
+                slot, expected, token = cmd.get("slot"), cmd.get("expected"), cmd.get("token")
+                if (cmd.get("confirm") is not True or type(slot) is not int or type(expected) is not int
+                        or slot not in (1, 2, 3) or expected not in (1, 2, 3) or slot == expected
+                        or not isinstance(token, str) or len(token) != 16):
+                    raise ValueError("Review and confirm a different slot first.")
+                self.power.sample()
+                age = self.power.state()["lastLowSeconds"]
+                if self.power.low or (age is not None and age < 30):
+                    raise ValueError("Wait for the Pi supply voltage to recover before switching.")
+                request.update(slot=slot, expected=expected, token=token)
+            # Only copy explicitly validated fields. A status request can never carry a target.
+            replies = queue.Queue(maxsize=1)
+            self.map_request = (request["id"], replies)
+            try:
+                proc.stdin.write(b"@map " + json.dumps(request).encode() + b"\n")
+                proc.stdin.flush()
+                reply = replies.get(timeout=3)
+            except (queue.Empty, BrokenPipeError):
+                raise ValueError("No confirmation from the logger. Check the active slot before retrying.") from None
+            finally:
+                self.map_request = None
+            if change and (reply.get("changed") is not True or reply.get("slot") != slot):
+                raise ValueError(reply.get("detail") or "Slot change was not confirmed.")
+            return reply
 
     def _start(self, mode, choice):
         if self.process is not None:
@@ -297,6 +344,7 @@ class Engine:
             elif self.poll_failed:
                 note = "No MS43X001 samples · check ECU power and firmware"
             return dict(owner=self.owner, message=note, desktop=ready, samples=samples, power=self.power.state(),
+                        mapSwitch=True,
                         selected=self.selected,
                         adapters=[asdict(a) for a in available], licence=self.activation.state())
 

@@ -17,14 +17,19 @@ import time
 TIOCGEXCL = 0x80045440
 
 
-def reply(request):
+def reply(request, maps=None):
     if request.hex() in ("12089101e848002a", "120891002580002e"):
         return bytes.fromhex("1204a0b6")
     if request != bytes.fromhex("12050bb0ac"):
-        return None
+        if maps is None:
+            return None
+        body = maps.respond(bytes(request[2:-1]))
+        response = bytes([0x12, len(body) + 3]) + body
+        return response + bytes([functools.reduce(operator.xor, response)])
     data = bytearray(73)
-    data[4:6] = int(2350+850*math.sin(time.monotonic()*.8)).to_bytes(2, "little")
-    data[6] = 45
+    if maps is None:
+        data[4:6] = int(2350+850*math.sin(time.monotonic()*.8)).to_bytes(2, "little")
+        data[6] = 45
     data[11:13] = bytes([175, 181])
     data[63] = 136
     data[66] = 147
@@ -51,6 +56,11 @@ def main():
     (port / "idVendor").write_text("0403")
     (port / "idProduct").write_text("6001")
     subprocess.run(["mount", "--bind", base, "/sys/class/tty"], check=True)
+    maps = None
+    if "ms43.maps=bench" in Path("/proc/cmdline").read_text().split():
+        import runpy
+        fixture = runpy.run_path("/boot/firmware/MAPS.PY")["Fixture"]
+        maps = fixture("/opt/ms43-tuner/MS43Logger.AvaloniaApp")
     Path("/run/fixture-ready").touch()
     buffer = bytearray()
     exclusive = False
@@ -75,7 +85,7 @@ def main():
                 break
             packet = buffer[:buffer[1]]
             del buffer[:len(packet)]
-            response = reply(packet)
+            response = reply(packet, maps)
             if response:
                 os.write(master, packet + response)
 

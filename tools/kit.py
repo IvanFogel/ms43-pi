@@ -18,7 +18,7 @@ from credits import ALL_NOTICES, ANDROID_NOTICES, KIT_GUIDES, PI_NOTICES, copy_n
 import debian_sources as deb
 import firmware
 import overlay
-from tuner import DEFINITIONS, REV as TUNER_REV
+from tuner import BRIDGE, DEFINITIONS, PROJECTS, REV as TUNER_REV, TREE as TUNER_TREE
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "installer"))
@@ -60,7 +60,7 @@ def check_blank(raw):
                 or b"ms43.grow=1" not in cmdline or b"ms43.test" in cmdline
                 or b"systemd.set_credential" in cmdline
                 or any(key in fat.files for key in (b"CHECK   SH ", b"FIXTURE PY ", b"SSH        ",
-                                                    b"ENROLL  PY ", b"LOADER  PY "))):
+                                                    b"ENROLL  PY ", b"LOADER  PY ", b"MAPS    PY "))):
             raise ValueError("Refusing to ship a provisioned SD-Card or test fixture")
     return partitions
 
@@ -200,14 +200,13 @@ def pack_sources(root, commit):
     sp.run(["git", "archive", "--format=tar.gz", "--prefix=ms43-pi/", "-o", target, commit],
            cwd=ROOT, check=True)
     tree = BUILD / "tuner-source"
-    if output("git", "-C", BUILD / "tuner", "rev-parse", "HEAD") != TUNER_REV:
-        raise ValueError("Unexpected upstream Tuner version")
     check_tuner_export(tree)
-    allowed = set(output("git", "-C", BUILD / "tuner", "ls-tree", "-r", "--name-only",
-                         TUNER_REV, "src", "LICENSE", "NOTICE.md").splitlines())
+    allowed = set(output("git", "-C", TUNER_TREE, "ls-tree", "-r", "--name-only",
+                         TUNER_REV, *PROJECTS, "LICENSE", "NOTICE.md").splitlines())
     allowed.update("definitions/" + name for name in (*DEFINITIONS, overlay.NAME))
     allowed.update(overlay.SOURCES)
-    allowed.update({"TUNER_CHANGES.md", "src/Directory.Build.props", "src/MS43Logger.AvaloniaApp/PiBridge.cs",
+    allowed.update("src/MS43Logger.AvaloniaApp/" + name for name in BRIDGE)
+    allowed.update({"TUNER_CHANGES.md", "src/Directory.Build.props",
                     "src/MS43Logger.AvaloniaApp/packages.lock.json", "src/MS43Logger.Core/packages.lock.json"})
     with tarfile.open(sources / "ms43-tuner-pi.tar.gz", "w:gz") as archive:
         for path in sorted(tree.rglob("*")):
@@ -218,7 +217,7 @@ def pack_sources(root, commit):
                     (".lic", ".bin", ".xdf", ".deb", ".dll", ".exe", ".csv")):
                 raise ValueError(f"Unexpected Tuner source file {key}")
             archive.add(path, Path("ms43-tuner-pi") / key, recursive=False)
-    if sha(tree / "src/MS43Logger.AvaloniaApp/PiBridge.cs") != sha(ROOT / "logger/PiBridge.cs"):
+    if any(sha(tree / "src/MS43Logger.AvaloniaApp" / name) != sha(ROOT / "logger" / name) for name in BRIDGE):
         raise ValueError("Rebuild Tuner to include the current bridge")
     if sha(tree / "TUNER_CHANGES.md") != sha(ROOT / "notices/TUNER_CHANGES.md"):
         raise ValueError("Rebuild Tuner to include the current modification notice")

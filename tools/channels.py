@@ -29,5 +29,5 @@ def catalogue(path):
 
 
 if __name__ == '__main__':
-    channels = catalogue(ROOT / '.build/tuner/definitions' / ADX)
+    channels = catalogue(ROOT / '.build/tuner-source/definitions' / ADX)
     (ROOT / 'pi/ms43pi/channels.json').write_text(json.dumps(channels, ensure_ascii=False, indent=2) + '\n')

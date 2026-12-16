@@ -1,4 +1,4 @@
-"""Offline tests for the MS43X001 V10.4 byte map export."""
+"""Offline tests for the byte maps shared by firmware 0.4 and its predecessors."""
 import hashlib
 import json
 from pathlib import Path
@@ -15,7 +15,7 @@ class OverlayTest(unittest.TestCase):
         data = overlay.generate()
         self.assertIn(overlay.REV, (overlay.ROOT / overlay.TABLE).read_text())
         self.assertEqual(subprocess.check_output([sys.executable, "tools/overlay.py"]), data)
-        # Snapshot of the four fields consumed by Tuner v0.2.0, in firmware order.
+        # Snapshot of the four fields consumed by Tuner, in firmware order.
         self.assertEqual(hashlib.sha256(data).hexdigest(),
                          "5c5565f94db2139797274be7db8378cbc9287cd5f5c4e74e0ed9b6604028d585")
         rows = json.loads(data)
