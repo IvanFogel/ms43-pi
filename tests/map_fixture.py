@@ -31,6 +31,9 @@ class Fixture:
             elif 0xCE35C <= address < 0xCE35C + len(self.table):
                 offset = address - 0xCE35C
                 data = self.table[offset:offset+length]
+            elif 0x70000 <= address and address + length <= 0x80000:
+                # Synthetic baselines for the desktop's three-slot detection.
+                data = bytes(length)
             else:
                 return b"\xb0"
             return b"\xa0" + data[:length]

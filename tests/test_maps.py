@@ -12,8 +12,31 @@ from ms43pi.engine import Adapter, Engine, PowerMonitor
 from ms43pi.server import Session
 from ms43pi.storage import Library
 from map_fixture import Fixture
+from simulated_adapter import reply, reset_pty_speed
 from test_engine import wait_for
 from test_logger import EXE, ds2_responder
+
+
+@unittest.skipUnless(EXE.exists(), "Build native Tuner with tools/tuner.py --host")
+class DesktopFixtureTest(unittest.TestCase):
+    def test_tuner_and_logger_receive_the_same_synthetic_channels(self):
+        ecu = Fixture(EXE)
+        stock = reply(bytes.fromhex("12050bb0ac"), ecu)
+        watched = reply(bytes.fromhex("12056d0b71"), ecu)
+        self.assertEqual(len(stock), 77)
+        self.assertEqual(len(watched), 88)
+        self.assertEqual(watched[:3], bytes.fromhex("1258a0"))
+        self.assertEqual(watched[3:76], stock[3:-1])
+        self.assertEqual(watched[76:-1], bytes(11))
+        for frame in (stock, watched):
+            checksum = 0
+            for byte in frame:
+                checksum ^= byte
+            self.assertEqual(checksum, 0)
+        self.assertEqual(reply(bytes.fromhex("12086d0c0773151a"), ecu)[2:-1], bytes.fromhex("a0077315"))
+        self.assertEqual(reply(bytes.fromhex("12090600077315106c"), ecu)[2:-1], b"\xa0" + bytes(16))
+        self.assertIsNone(reply(bytes.fromhex("12056d0b71")))
+        self.assertEqual(ecu.commands, [])
 
 
 @unittest.skipUnless(EXE.exists(), "Build native Tuner with tools/tuner.py --host")
@@ -22,6 +45,7 @@ class MapSwitchTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         master, slave = pty.openpty()
+        self.slave = slave
         self.addCleanup(os.close, master)
         self.addCleanup(os.close, slave)
         self.device = Fixture(EXE)
@@ -115,6 +139,7 @@ class MapSwitchTest(unittest.TestCase):
     def test_controller_cannot_be_reused_after_disconnect(self):
         previous = self.read()
         self.engine._stop_logger()
+        reset_pty_speed(self.slave)
         self.assertRaises(ValueError, self.select, previous)
         self.engine.next_try = 0
         self.engine.tick()

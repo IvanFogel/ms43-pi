@@ -17,15 +17,18 @@ import time
 TIOCGEXCL = 0x80045440
 
 
-def reply(request, maps=None):
-    if request.hex() in ("12089101e848002a", "120891002580002e"):
-        return bytes.fromhex("1204a0b6")
-    if request != bytes.fromhex("12050bb0ac"):
-        if maps is None:
-            return None
-        body = maps.respond(bytes(request[2:-1]))
-        response = bytes([0x12, len(body) + 3]) + body
-        return response + bytes([functools.reduce(operator.xor, response)])
+def reset_pty_speed(slave):
+    """Restore a released test PTY before another client sets 9600 with even parity.
+
+    Linux PTYs discard PARENB. Some kernels reject tcsetattr if that bit
+    would be the only change. A different speed makes the next change real.
+    """
+    attrs = termios.tcgetattr(slave)
+    attrs[4:6] = [termios.B38400, termios.B38400]
+    termios.tcsetattr(slave, termios.TCSANOW, attrs)
+
+
+def channels(maps):
     data = bytearray(73)
     if maps is None:
         data[4:6] = int(2350+850*math.sin(time.monotonic()*.8)).to_bytes(2, "little")
@@ -33,7 +36,27 @@ def reply(request, maps=None):
     data[11:13] = bytes([175, 181])
     data[63] = 136
     data[66] = 147
-    response = bytes.fromhex("124da0") + data
+    return data
+
+
+def reply(request, maps=None):
+    payload = bytes(request[2:-1])
+    if request.hex() in ("12089101e848002a", "120891002580002e"):
+        return bytes.fromhex("1204a0b6")
+    if request == bytes.fromhex("12050bb0ac"):
+        body = b"\xa0" + channels(maps)
+    elif maps is None:
+        return None
+    elif payload == b"\x6d\x0b":
+        # Tuner polls the stock channels and an idle watch record in one frame.
+        body = b"\xa0" + channels(maps) + bytes(11)
+    elif payload.startswith(b"\x6d\x0c") and len(payload) == 5:
+        body = b"\xa0" + payload[2:]
+    else:
+        body = maps.respond(payload)
+        if body is None:
+            return None
+    response = bytes([0x12, len(body) + 3]) + body
     return response + bytes([functools.reduce(operator.xor, response)])
 
 
@@ -68,11 +91,7 @@ def main():
         ready, _, _ = select.select([master], [], [], .08)
         locked, = struct.unpack("i", fcntl.ioctl(slave, TIOCGEXCL, bytes(4)))
         if exclusive and not locked:
-            # PTYs discard PARENB. Reset their speed after an owner releases the
-            # device so reapplying 9600/E is an actual termios change on Linux.
-            attrs = termios.tcgetattr(slave)
-            attrs[4:6] = [termios.B38400, termios.B38400]
-            termios.tcsetattr(slave, termios.TCSANOW, attrs)
+            reset_pty_speed(slave)
             buffer.clear()
         exclusive = bool(locked)
         if ready:
