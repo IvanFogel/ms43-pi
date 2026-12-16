@@ -3,9 +3,9 @@
 An offline logger and Android companion for the Siemens MS43. The logger runs on a Raspberry Pi 3B+ and connects to the ECU through a USB K+DCAN cable. The phone connects to the Pi over Bluetooth Classic. The Pi can record with the phone disconnected and needs no screen.
 
 > [!WARNING]
-> **Experimental · Bench tested only · Use at your own risk**
+> **Experimental · Bench verification only · Use at your own risk**
 >
-> Hardware testing so far has been limited to **one MS43 connected on a bench**. No running engine or vehicle has been tested. **Any function can behave unexpectedly**, including logging, file transfers, tuning, flashing and updates. You could lose data, leave an ECU unusable or damage an engine. Keep verified backups and a recovery plan. Do not operate the app while driving. This software comes without warranty.
+> Our [hardware checks](docs/VERIFICATION.md) cover **one MS43 connected on a bench**. They do not establish safe operation with a running engine or on the road. **Any function can behave unexpectedly**, including logging, file transfers, tuning, flashing and updates. You could lose data, leave an ECU unusable or damage an engine. Keep verified backups and a recovery plan. Do not operate the app while driving. This software comes without warranty.
 
 ## What works on the bench
 
@@ -192,7 +192,9 @@ Opening a desktop hands it exclusive control of USB. In Tuner, the appliance rec
 
 For **Tuning → Live tuning**, use a fresh 512 KiB read from the connected ECU and an XDF that matches that firmware. For three slots, use the XDF generated with that BIN. Verify the detected version and active slot before editing. A successful connection only establishes communication.
 
-Use the viewer toolbar for landscape, zoom, touch and keyboard. When zoomed, drag with **Pan on** and switch to **Pan off** to tap controls. Leaving the viewer or losing Bluetooth leaves the desktop running. To release USB, finish any operation and close the program **inside the desktop**. The standalone logger resumes. Use **Settings → Shut down Pi** before disconnecting power.
+Flasher opens with its window enlarged and centred. Tap **Fit** to see the full desktop, including larger file dialogs, and **Focus** to return. Tuner opens on the full desktop. In either viewer, tap **Zoom** and drag with **Pan on**. Switch to **Pan off** to tap controls.
+
+Leaving the viewer or losing Bluetooth leaves the desktop running. To release USB, finish any operation and close the program **inside the desktop**. The standalone logger resumes. Use **Settings → Shut down Pi** before disconnecting power.
 
 ## Activate MS4X Flasher
 

@@ -2,6 +2,12 @@
 
 This is a development build. Standard verification ends with read-only checks. The [separate programming test](#authorized-spare-ecu-test) used one spare MS43 on a bench. No engine ran. These results establish communication and data integrity only.
 
+## Android Flasher view dev.10 · 16 December 2026
+
+The signed dev.10 APK retained the dev.9 pairing on an Android 15 emulator and resumed Flasher on a virtual Pi over simulated Bluetooth. The signing certificate and permissions matched dev.9. On a 1080 × 2400 display the centred window grew from 526 to 789 pixels wide in portrait. **Fit** restored the full desktop and **Focus** enlarged the window again.
+
+The test covered rotation, the keyboard toolbar, manual zoom and pan, and opening the Flasher menu by touch. Closing the window returned the simulated adapter to the logger, which opened a new CSV. This test used no physical phone or ECU.
+
 ## Android viewer dev.9 · 16 December 2026
 
 The viewer in dev.8 waited for an optional H.264 decoder check before connecting to the Pi. With a simulated decoder that never finished, the packaged page in Chromium gave no response to the RFB greeting. The dev.9 page answered the same greeting while the decoder was still pending. The [noVNC backport](../notices/THIRD_PARTY.md#android-and-desktop-viewer) also handles a rejected check. Run `node --test tests/viewer_startup.mjs` after building the APK to exercise the generated module.

@@ -1,6 +1,6 @@
 # Release checklist
 
-Start with the exact commit you intend to share. Record its full hash and the tests performed. The current bench results apply to one MS43. No running engine or road testing has been performed.
+Start with the exact commit you intend to share. Record its full hash and the tests performed. The documented bench results apply to one MS43. They do not establish safe operation with a running engine or on the road.
 
 ## Before opening the source repository
 

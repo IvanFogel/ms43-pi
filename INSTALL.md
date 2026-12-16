@@ -1,7 +1,7 @@
 # Install MS43 Pi
 
 > [!WARNING]
-> **Bench tested on one MS43 only.** No running engine or vehicle testing. Every function can behave unexpectedly. Use at your own risk. Installation erases the entire selected SD-Card. Back it up first.
+> **Bench verification covers one MS43 only.** Operation with a running engine or on the road remains unverified. Every function can behave unexpectedly. Use at your own risk. Installation erases the entire selected SD-Card. Back it up first.
 
 These steps take you from a complete development kit to your first recording. The Pi needs no screen. Installing the Pi software does not program the ECU.
 
@@ -13,7 +13,7 @@ These steps take you from a complete development kit to your first recording. Th
 | `MS43-Pi-OS-Sources-…` ZIPs and index | Optional [OS source downloads](docs/BUILD.md#os-source-archives). Installation skips these files. |
 | A Git checkout or GitHub’s source ZIP | Follow [Building MS43 Pi](docs/BUILD.md) from a Git checkout. Use the resulting ZIP in `dist/`. |
 | `MS43-Pi-Ethernet-….zip` and an existing compatible SD-Card | Follow [Update the Pi](README.md#update-the-pi-over-ethernet-or-wi-fi). A software update preserves your data. |
-| Just `MS43-Pi.apk` and an already prepared Pi | Start at [Install the Android app](#5-install-the-android-app). You need the pairing details saved when the SD-Card was written. |
+| An Android-only release and an already prepared Pi | Open the versioned APK on the phone and choose **Update** to keep your saved pairing. For a first installation, follow [Install the Android app](#5-install-the-android-app) and use the pairing details saved when the SD-Card was written. |
 
 Use a trusted build and obtain its checksum from a trusted source. Set aside a **2 GB SD-Card (2,000 MB) or larger** in microSD format, a reader, a Pi 3B+, a stable power supply, a compatible USB K+DCAN cable and an Android 8 or newer phone with Bluetooth Classic. Disconnect other removable storage. Keep the ECU disconnected while you prepare the SD-Card.
 
