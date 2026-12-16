@@ -1,4 +1,4 @@
-// MS43 Pi contributors, 2026-12-16. Integration for raph559/MS43_TUNER 08c1855.
+// MS43 Pi contributors, 2026-12-16. Integration for raph559/MS43_TUNER c2b186c.
 // SPDX-License-Identifier: GPL-3.0-only
 // The logger and desktop use the same decoder and emit the same sample stream.
 using System;
@@ -75,6 +75,7 @@ internal static class PiBridge
             baseMapCount = OverlayCatalogue.BaseMaps.Count, maxWrite = OverlayProtocol.MostWrite,
             overlays = headers.ToDictionary(h => $"{h.Version}.{h.Minor}", h => new {
                 name = h.Name, magic = 0xC000 | OverlayProtocol.MagicLow(h),
+                switchName = h is { Version: 11, Minor: 1 } ? (h with { HasMapSwitch = true }).Name : null,
                 budget = OverlayLayout.For(h).Budget, maps = OverlayCatalogue.For(h)
             })
         }));

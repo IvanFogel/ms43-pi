@@ -10,7 +10,7 @@ from channels import ROOT, ADX, catalogue
 from credits import PI_NOTICES, copy_notices
 import overlay
 
-REV = "08c18552047249063d06bacfa6c1431907410bdc"
+REV = "c2b186c267eef4d069f78fa51ace7731d53cfe45"
 URL = "https://github.com/raph559/MS43_TUNER.git"
 DEFINITIONS = (ADX, "ms43x001_live_inputs.json", "ms43x001_map_use.json")
 BUILD = ROOT / ".build"

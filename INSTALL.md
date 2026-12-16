@@ -117,9 +117,9 @@ See the [default SSH login](README.md#default-ssh-login). Use a trusted network 
 
 ## Check the active map
 
-Install the matching APK and Pi update together. When **Dashboard** shows fresh samples, open **Maps**. Close Tuner or Flasher inside its desktop first. On firmware 0.4 with three slots, the tab shows the ECU's confirmed slot. On steering-wheel and pedal builds, use the vehicle controls. Single-map firmware has no slot to show.
+Install the matching APK and Pi update together. When **Dashboard** shows fresh samples, open **Maps**. Close Tuner or Flasher inside its desktop first. On firmware 0.5 with three slots, the tab shows the ECU's confirmed slot. On steering-wheel and pedal builds, use the vehicle controls. Single-map firmware has no slot to show.
 
-Only the separate isolated bench build accepts slot changes from Android. See [map switching and limits](README.md#firmware-04-and-map-switching). For three-slot editing, upload the XDF generated alongside the full BIN. The installer and Ethernet updater never install ECU firmware.
+Only the separate isolated bench build accepts slot changes from Android. See [map switching and limits](README.md#firmware-05-and-map-switching). For three-slot editing, upload the XDF generated alongside the full BIN. The matching XDF may still use the FW04 layout name. The installer and Ethernet updater never install ECU firmware.
 
 ## Troubleshooting
 

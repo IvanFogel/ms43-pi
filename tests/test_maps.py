@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from ms43pi.engine import Adapter, Engine
+from ms43pi.engine import Adapter, Engine, PowerMonitor
 from ms43pi.server import Session
 from ms43pi.storage import Library
 from map_fixture import Fixture
@@ -33,6 +33,7 @@ class MapSwitchTest(unittest.TestCase):
         self.addCleanup(stop.set)
         base = Path(tmp.name)
         self.engine = Engine(Library(base / "data"), base / "run", lambda: [adapter], str(EXE.absolute()))
+        self.engine.power = PowerMonitor(base / "sys", base / "last-low")
         self.session = Session(self.engine, None)
         self.engine.tick()
         self.addCleanup(self.engine._stop_logger)
@@ -60,6 +61,12 @@ class MapSwitchTest(unittest.TestCase):
         self.assertGreater(self.engine.recorder.state()["sequence"], before["sequence"])
 
     def test_non_bench_and_mismatched_firmware_are_read_only(self):
+        self.device.code_start = 0xB554
+        single = self.read()
+        self.assertEqual(single["mode"], "unsupported")
+        self.assertIsNone(single["slot"])
+        self.assertIn("0.5", single["detail"])
+        self.device.code_start = 0xB55C
         for mode, name in [(1, "pedal"), (2, "wheel")]:
             self.device.mode = self.device.calibration = mode
             self.device.slot = 3

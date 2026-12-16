@@ -18,13 +18,13 @@ An offline logger and Android companion for the Siemens MS43. The logger runs on
 
 See the [test record and limitations](docs/VERIFICATION.md) before connecting hardware.
 
-## Firmware 0.4 and map switching
+## Firmware 0.5 and map switching
 
-The [v0.5.0 release of MS43X001_CUSTOM](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) calls its live tuning firmware **0.4**. Tuner identifies it as **overlay 11.1**. The Pi also supports overlay 10.4, 10.5 and 11.0. Updating the Pi or APK leaves ECU firmware untouched. No ECU BIN or XDF is included.
+The [v0.5.0 release of MS43X001_CUSTOM](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) builds **firmware 0.5** with three slots by default. The single-map build is **firmware 0.4**. Both use **overlay 11.1**. The Pi also supports overlay 10.4, 10.5 and 11.0. Updating the Pi or APK leaves ECU firmware untouched. No ECU BIN or XDF is included.
 
 Open **Maps** while the standalone logger has the cable. On three-slot firmware the highlighted number is the slot read back from the ECU. A menu preview does not move the highlight. Steering-wheel and pedal builds use their own controls. On a single-map build or if the connection goes stale, the app leaves the slot unknown.
 
-**Isolated bench only.** The [optional diagnostic selector](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/docs/map-switch.md) lets a bench fixture without wheel buttons change slots over the cable. With the engine stopped, speed zero, menu closed and live edits cleared, tap a different slot and confirm. The Pi checks the firmware and reads the slot back. A change affects RAM and leaves flash untouched. The three slots initially contain equal values. VE tables are shared.
+**Isolated bench only.** The [optional diagnostic selector](https://github.com/raph559/MS43X001_CUSTOM/blob/077c5de2f39ba8172ee52e33b1d14d9b138e6984/docs/map-switch.md) lets the Pi ask the ECU to change slots over the OBD cable. It works without steering-wheel buttons. With the engine stopped, speed zero, menu closed and live edits cleared, tap a different slot and confirm. The Pi checks the firmware and reads the slot back. A change affects RAM and leaves flash untouched. The three slots initially contain equal values. VE tables are shared.
 
 The new Maps workflow has been tested with simulated ECU replies. No running engine or in-car test has been performed.
 
@@ -53,11 +53,11 @@ This is the default for the MS43 Pi development image. A custom build can use a 
 
 ## Credits and licence
 
-**[raph559](https://github.com/raph559)** created [MS43 Tuner](https://github.com/raph559/MS43_TUNER/tree/v0.5.0). We use its decoder for standalone recording and run its tuning workspaces on the Pi. The **[MS4X Dev Team](https://github.com/ms4x-net)** created the [MS43X001 logging definition](https://github.com/ms4x-net/MS43X-Custom-Firmware/blob/8782120b1917205728be0935c56f58d87f26e823/MS43X001/definitions/Siemens_MS43_MS43X001_Logging.adx) behind the dashboard and logger.
+**[raph559](https://github.com/raph559)** created [MS43 Tuner](https://github.com/raph559/MS43_TUNER/tree/c2b186c267eef4d069f78fa51ace7731d53cfe45). We use its decoder for standalone recording and run its tuning workspaces on the Pi. The **[MS4X Dev Team](https://github.com/ms4x-net)** created the [MS43X001 logging definition](https://github.com/ms4x-net/MS43X-Custom-Firmware/blob/8782120b1917205728be0935c56f58d87f26e823/MS43X001/definitions/Siemens_MS43_MS43X001_Logging.adx) behind the dashboard and logger.
 
-We generate Tuner’s 124 base map entries from [raph559’s firmware 0.4 live overlay table](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/overlay/src/live_overlay_catalogue.inc#L1-L126), based on [MS4X’s MS43X001 firmware](https://github.com/ms4x-net/MS43X-Custom-Firmware). Both kits include the [source and offline generator](docs/BUILD.md#live-overlay-catalogue). Thanks also to raph559 for the [MS43 emulator](https://github.com/raph559/MS43_EMULATOR).
+We generate Tuner’s 124 base map entries from [raph559’s firmware 0.5 live overlay table](https://github.com/raph559/MS43X001_CUSTOM/blob/077c5de2f39ba8172ee52e33b1d14d9b138e6984/overlay/src/live_overlay_catalogue.inc#L1-L126), based on [MS4X’s MS43X001 firmware](https://github.com/ms4x-net/MS43X-Custom-Firmware). Both kits include the [source and offline generator](docs/BUILD.md#live-overlay-catalogue). Thanks also to raph559 for the [MS43 emulator](https://github.com/raph559/MS43_EMULATOR).
 
-[HRT Performance](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199) created the R1.2 map switch. [IvanFogel integrated it with firmware 0.4](https://github.com/raph559/MS43X001_CUSTOM/pull/2). See the [original MIT notice](notices/HRT-MIT.txt).
+[HRT Performance](https://github.com/HRT-Bin/MS43-Map-Switch-Patcher/tree/3e43e4c48a25e23f843ffe56e1fb5237918e9199) created the R1.2 map switch. [IvanFogel integrated it into MS43X001_CUSTOM](https://github.com/raph559/MS43X001_CUSTOM/pull/2). See the [original MIT notice](notices/HRT-MIT.txt).
 
 The Android viewer uses [noVNC](https://github.com/novnc/noVNC) and [pako](https://github.com/nodeca/pako). The installer generates QR codes with [Project Nayuki’s library](https://www.nayuki.io/page/qr-code-generator-library). Android scans them with [ZXing](https://github.com/zxing/zxing) and [JourneyApps’ Android integration](https://github.com/journeyapps/zxing-android-embedded). See the [complete credits, source links and licence notices](notices/THIRD_PARTY.md) and [changes to MS43 Tuner](notices/TUNER_CHANGES.md). The APK also includes offline notices under **Settings → Credits and licences**.
 
@@ -180,7 +180,7 @@ After repeated controller reset timeouts the Pi can reinitialise its stalled onb
 | --- | --- |
 | Dashboard | Choose Engine, Fuel, Ignition or VANOS. Edit the preset using the full list of 96 channels. Tap a gauge to graph it. Stale and unavailable readings are marked. Target AFR is the ECU command. This definition has no measured AFR. |
 | Logs | Browse recorded sessions by duration and size. Download a CSV through Android's document picker. The app verifies the saved copy by SHA-256. A download of an active session is a snapshot. |
-| Maps | Check the [active slot](#firmware-04-and-map-switching). Close Tuner or Flasher inside its desktop to return the cable to the logger. |
+| Maps | Check the [active slot](#firmware-05-and-map-switching). Close Tuner or Flasher inside its desktop to return the cable to the logger. |
 | Tuning | Open Tune, Compare, Live sensors, Live tuning, Performance or Fun in the actual Pi application. Upload a 512 KiB BIN and matching XDF for table editing. Compare uses a second full BIN. The available live controls depend on ECU firmware. |
 | Flashing | Start the official program, use the activation steps below, or resume its existing session. Starting the viewer does not initiate a read or a write. |
 | Files | Transfer 64 KiB calibration or 512 KiB full BINs, XDFs up to 32 MiB and saved reads. Choose the Pi's Files or Reads directory when saving in the desktop. Use short filenames with letters, digits, spaces, dots, underscores, hyphens or parentheses. |

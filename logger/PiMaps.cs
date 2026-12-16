@@ -65,7 +65,7 @@ internal sealed class PiMaps
         var bytes = line.Read(OverlayContract.HeaderAddress, 16);
         var header = OverlayHeader.Parse(bytes);
         if (header is not { Version: 11, Minor: 1, CodeStart: 0xB55C })
-            return new("unsupported", null, "Requires firmware 0.4 with the three-slot map switch.");
+            return new("unsupported", null, "Slot display requires firmware 0.5 with the three-slot map switch.");
         var maps = OverlayCatalogue.For(header);
         if (bytes[14] != OverlayProtocol.MagicLow(header) || bytes[15] != 0xC0 ||
             header.TableCount != maps.Count || header.CodeEnd <= header.CodeStart ||

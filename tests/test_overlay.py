@@ -1,4 +1,4 @@
-"""Offline tests for the byte maps shared by firmware 0.4 and its predecessors."""
+"""Offline tests for the byte maps shared by firmware 0.5 and its predecessors."""
 import hashlib
 import json
 from pathlib import Path

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Tuner byte maps from raph559's MS43X001_CUSTOM firmware 0.4 table."""
+"""Generate the Tuner byte maps from raph559's MS43X001_CUSTOM firmware 0.5 table."""
 # SPDX-License-Identifier: GPL-3.0-only
 import hashlib
 import json
@@ -8,9 +8,9 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-REV = "be10ec0755182f1d81e9765910aff7bb0c165f19"
+REV = "077c5de2f39ba8172ee52e33b1d14d9b138e6984"
 TABLE = "logger/overlay_byte_maps.inc"
-TABLE_SHA256 = "b5a0d5f03fbe55309385370fe8c988b24a38000325fbc11530c54ca8c1e0a262"
+TABLE_SHA256 = "c3b9d54568df4823a2bdc64cd78bbbdd7f12e8c6aa9df870aedb16ef05da6bde"
 SOURCES = ("tools/overlay.py", TABLE)
 NAME = "ms43pi_overlay.json"
 ROW = re.compile(r"\s*DW\s+([0-9A-F]+)h,\s*([0-9A-F]+)h,\s*(\d+),\s*0\s*;\s*(\d+) (\w+)")
@@ -21,12 +21,12 @@ def parse_table(text):
     _, marker, body = text.partition("\ntables:\n")
     rows = body.splitlines()
     if not marker or len(rows) != 124:
-        raise ValueError("Expected the firmware 0.4 table of 124 byte maps")
+        raise ValueError("Expected the firmware 0.5 table of 124 byte maps")
     maps = []
     for index, line in enumerate(rows):
         match = ROW.fullmatch(line)
         if not match or int(match[4]) != index:
-            raise ValueError(f"Invalid firmware 0.4 byte map at index {index}")
+            raise ValueError(f"Invalid firmware 0.5 byte map at index {index}")
         page, offset, size = int(match[1], 16), int(match[2], 16), int(match[3])
         # The C167 table stores a 16 KiB page number and a byte offset within it.
         address = (page << 14) + offset
@@ -39,7 +39,7 @@ def parse_table(text):
 def generate(path=ROOT / TABLE):
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != TABLE_SHA256:
-        raise ValueError("Unexpected firmware 0.4 table digest")
+        raise ValueError("Unexpected firmware 0.5 table digest")
     return (json.dumps(parse_table(data.decode("ascii")), indent=2) + "\n").encode("ascii")
 
 

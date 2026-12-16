@@ -15,13 +15,14 @@ class Fixture:
         self.busy = self.reject = self.bad_ack = self.running = False
         self.commands = []
         self.magic = 0xC0DC
+        self.code_start = 0xB55C
         self.session = None
 
     def respond(self, payload):
         if payload[:2] == b"\x06\x00":
             address, length = int.from_bytes(payload[2:5], "big"), payload[5]
             if address == 0xCB544:
-                data = struct.pack("<4s6H", b"LTOV", 0x010B, 0xB55C, 0xE35C, 0xF904, 183, self.magic)
+                data = struct.pack("<4s6H", b"LTOV", 0x010B, self.code_start, 0xE35C, 0xF904, 183, self.magic)
             elif address in (0xCB554, 0x71470):
                 mode = self.mode if address == 0xCB554 else self.calibration
                 data = b"H4SW" + bytes([1, mode, 0xB8, 0x9A])

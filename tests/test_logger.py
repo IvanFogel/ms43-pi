@@ -86,6 +86,9 @@ class TunerTest(unittest.TestCase):
                 self.assertEqual([m["Index"] for m in maps if m["Reserved"]], [139, *range(151, count)])
         fw04 = info["overlays"]["11.1"]
         self.assertEqual(fw04["name"], "firmware 0.4")
+        self.assertEqual(fw04["switchName"], "firmware 0.5")
+        for key in ["10.4", "10.5", "11.0"]:
+            self.assertIsNone(info["overlays"][key]["switchName"])
         for i in range(8):
             full = fw04["maps"][143 + i]
             self.assertEqual((full["ShortName"], full["Bytes"]), (f"VE{i+1}", 512))

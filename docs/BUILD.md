@@ -20,7 +20,7 @@ android/gradlew -p android :app:clean :app:testDebugUnitTest :app:lintRelease :a
 bash tools/sign-test.sh
 ```
 
-The Tuner export comes from [v0.5.0](https://github.com/raph559/MS43_TUNER/tree/08c18552047249063d06bacfa6c1431907410bdc). The script checks the exact commit, exports a clean tree and applies the changes in `tools/tuner.py` and `logger/`. It verifies the 96-channel catalogue, removes the three other ADX entries, adds the standalone recorder and desktop bridge and uses monotonic serial timeouts. The main output is `.build/publish` for ARM64. The optional native output in `.build/host` lets the tests use the real serial decoder with a synthetic pseudo-terminal. The kit includes the modified Tuner source, lock files and ADX. To rebuild that export directly from its root, run the following.
+The Tuner export comes from [MS43 Tuner v0.5.0](https://github.com/raph559/MS43_TUNER/tree/c2b186c267eef4d069f78fa51ace7731d53cfe45). The script checks the exact commit, exports a clean tree and applies the changes in `tools/tuner.py` and `logger/`. It verifies the 96-channel catalogue, removes the three other ADX entries, adds the standalone recorder and desktop bridge and uses monotonic serial timeouts. The main output is `.build/publish` for ARM64. The optional native output in `.build/host` lets the tests use the real serial decoder with a synthetic pseudo-terminal. The kit includes the modified Tuner source, lock files and ADX. To rebuild that export directly from its root, run the following.
 
 ```sh
 dotnet restore src/MS43Logger.AvaloniaApp --locked-mode
@@ -33,7 +33,7 @@ Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript
 
 ### Live overlay catalogue
 
-The Tuner build selects the MS43X001 ADX and the two JSON files named in [Tuner’s notice](https://github.com/raph559/MS43_TUNER/blob/08c18552047249063d06bacfa6c1431907410bdc/NOTICE.md#what-the-gpl-covers). It generates a separate `definitions/ms43pi_overlay.json` from the [firmware 0.4 byte map table](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/overlay/src/live_overlay_catalogue.inc#L1-L126). See the [credits and changes](../notices/TUNER_CHANGES.md#live-overlay-map-source).
+The Tuner build selects the MS43X001 ADX and the two JSON files named in [Tuner’s notice](https://github.com/raph559/MS43_TUNER/blob/c2b186c267eef4d069f78fa51ace7731d53cfe45/NOTICE.md#what-the-gpl-covers). It generates a separate `definitions/ms43pi_overlay.json` from the [firmware 0.5 byte map table](https://github.com/raph559/MS43X001_CUSTOM/blob/077c5de2f39ba8172ee52e33b1d14d9b138e6984/overlay/src/live_overlay_catalogue.inc#L1-L126). See the [credits and changes](../notices/TUNER_CHANGES.md#live-overlay-map-source).
 
 Both source archives contain the same table excerpt and Python generator. From the root of the extracted `sources/ms43-tuner-pi.tar.gz`, verify the export offline with Python 3 and standard Linux tools.
 
@@ -45,7 +45,7 @@ sha256sum regenerated.json
 
 Compare the digest with `overlayCatalogueSha256` in the kit’s `image.json`. To regenerate the build input, move the verified file to `definitions/ms43pi_overlay.json` before the .NET build above. No ECU dump, XDF, assembler or network access is needed for generation.
 
-The generator verifies the excerpt’s SHA-256 and converts its 16 KiB page numbers and offsets into byte addresses. Tuner adds aliases and version-specific entries to the 124 common rows. The catalogue contains 143 entries for 10.4 and 10.5, 151 for 11.0, and 183 for 11.1. Firmware 0.4 uses 11.1, with 1,264 bytes of live space and four sparse sizes for each of the eight VE tables. The host tests compare all four binary table digests with assembled firmware. The ARM64 build checks the catalogue alongside the separate 96-channel logging definition.
+The generator verifies the excerpt’s SHA-256 and converts its 16 KiB page numbers and offsets into byte addresses. Tuner adds aliases and version-specific entries to the 124 common rows. The catalogue contains 143 entries for 10.4 and 10.5, 151 for 11.0, and 183 for 11.1. Firmware 0.4 and 0.5 share overlay protocol 11.1, with 1,264 bytes of live space and four sparse sizes for each of the eight VE tables. The host tests compare all four binary table digests with assembled firmware. The ARM64 build checks the catalogue alongside the separate 96-channel logging definition.
 
 The build applies [the serial read change proposed upstream](https://github.com/raph559/MS43_TUNER/pull/11) before substituting monotonic deadlines. It keeps the original Pi assembly name so signed updates remain compatible with installed launchers. With the host build present, run `PYTHONPATH=pi:tests python3 -m unittest -v test_logger test_maps` for the synthetic serial tests. These use private pseudo-terminals and require no cable.
 

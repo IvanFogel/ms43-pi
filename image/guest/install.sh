@@ -99,6 +99,7 @@ assert c["baseMapCount"] == 124 and c["maxWrite"] == 64
 for label, count in (("10.4", 143), ("10.5", 143), ("11.0", 151), ("11.1", 183)):
     assert [m["Index"] for m in c["overlays"][label]["maps"]] == list(range(count))
 fw04 = c["overlays"]["11.1"]
+assert fw04["name"] == "firmware 0.4" and fw04["switchName"] == "firmware 0.5"
 assert fw04["magic"] == 0xC0DC and fw04["budget"] == 1264
 assert [m["Bytes"] for m in fw04["maps"][151:]] == [80, 144, 208, 272] * 8
 PY

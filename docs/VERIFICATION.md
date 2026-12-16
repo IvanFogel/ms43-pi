@@ -2,9 +2,9 @@
 
 This is a development build. Standard verification ends with read-only checks. The [separate programming test](#authorized-spare-ecu-test) used one spare MS43 on a bench. No engine ran. These results establish communication and data integrity only.
 
-## Firmware 0.4 and Android Maps · 16 December 2026
+## Firmware 0.5 and Android Maps · 16 December 2026
 
-The [firmware v0.5.0 release](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) provides the optional H4SW three-slot extension for firmware 0.4. The Tuner reports overlay 11.1. The checks below use simulated ECU responses or emulated firmware. They provide no engine or vehicle validation. The physical ECU results further down this page are for earlier software.
+The [firmware v0.5.0 release](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) builds firmware 0.5 with three slots by default. Tuner uses the H4SW marker to distinguish it from single-map firmware 0.4. Both use overlay 11.1. The checks below use simulated ECU responses or emulated firmware. They provide no engine or vehicle validation. The physical ECU results further down this page are for earlier software.
 
 | Check | Result |
 |---|---|
@@ -13,9 +13,9 @@ The [firmware v0.5.0 release](https://github.com/raph559/MS43X001_CUSTOM/release
 | Map switching | A pseudo-terminal connected the actual Pi logger code to a local [MS43 Emulator](https://github.com/raph559/MS43_EMULATOR/tree/aa4736dbe86b5334662fe4f966905f082df6fb49) harness. It supplied synthetic sensor samples and read emulated memory. The assembled firmware ran the steering and selector routines. The logger followed 1 → 2 → 3 → 1 on wheel firmware and verified the same sequence through the isolated bench selector. |
 | Refusals | Synthetic tests covered pedal and wheel modes, mismatched markers, corrupt slot words and catalogue data, expired or reused confirmations, changed slots, reconnects, voltage alarms, movement, nonzero RPM, live edits, desktop ownership, refused requests and conflicting readback. A failed selection was never retried automatically. |
 | Signed APK | Android 15 accepted dev.8 over dev.7. Signing certificate and permissions matched. On a virtual Pi over emulated Bluetooth Classic, the app cancelled a change, then selected 2, 3 and 1 while the same log grew. Disconnecting Bluetooth during a confirmation cleared the slot and the dialog. Reconnection showed the original slot without sending the pending request. |
-| Serial timing | In six host trials on an immediate-response pseudo-terminal, four checks expired before [the block read change](https://github.com/raph559/MS43_TUNER/pull/11). Afterwards all six completed in 161–168 ms. This measures a simulated transaction, including selection and readback. Actual cable latency is unmeasured. |
+| Serial timing | In six host trials on an immediate-response pseudo-terminal, four checks expired before [the block read change](https://github.com/raph559/MS43_TUNER/pull/11). With the change, all six completed in 159–165 ms on the v0.5.0 build. This measures a simulated transaction, including selection and readback. Actual cable latency is unmeasured. |
 
-On Linux, the upstream Tuner suite had the same seven failures with and without the serial change. Six expected Windows path formatting and one checked the performance view at 1024 × 680. The modified run passed 1,410 tests and skipped 178 with owner-specific files absent. The two new serial tests passed. These results use the CRLF checkout of the bundled upstream definition. The Pi application omits that file.
+On Linux, Tuner v0.5.0 had seven repeatable failures with and without the serial change. Six expected Windows path formatting and one checked the performance view at 1024 × 680. Both new serial tests passed. Another mobile test intermittently failed when the simulated serial port recorded a frame during an assertion. It reproduced on unmodified v0.5.0 and with the serial change. All 124 mobile tests passed on rerun in both cases. These checks used a CRLF checkout of the upstream definition. The Pi application omits that file.
 
 ## Results on 12 December 2026
 

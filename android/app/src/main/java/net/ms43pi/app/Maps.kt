@@ -171,7 +171,7 @@ internal fun MapsScreen(garage: Garage, pi: Pi, settings: () -> Unit) {
             Detail(when (active?.mode) {
                 "bench" -> "Select a different slot and confirm. The ECU checks the stopped engine, menu and live edits. Slot changes leave flash untouched."
                 "wheel", "pedal" -> "This screen follows the slot confirmed by the ECU. A menu preview does not change the active map."
-                else -> "Requires MS43X001 firmware 0.4 with three slots. Standard single-map builds have no active slot to display."
+                else -> "Requires MS43X001 firmware 0.5 with three slots. Single-map builds have no active slot to display."
             })
         }
     }

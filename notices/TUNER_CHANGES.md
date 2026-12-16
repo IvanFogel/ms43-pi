@@ -2,12 +2,12 @@
 
 **Modified 16 December 2026 by the MS43 Pi contributors.** The upstream work is copyright © 2026 [raph559](https://github.com/raph559). The Tuner code and our changes are licensed under GNU GPL version 3 only (`GPL-3.0-only`). There is no warranty.
 
-We start with [MS43 Tuner v0.5.0](https://github.com/raph559/MS43_TUNER/tree/08c18552047249063d06bacfa6c1431907410bdc). The build keeps the original [licence](https://github.com/raph559/MS43_TUNER/blob/08c18552047249063d06bacfa6c1431907410bdc/LICENSE) and [notice](https://github.com/raph559/MS43_TUNER/blob/08c18552047249063d06bacfa6c1431907410bdc/NOTICE.md) in the source export and installed application. The original notice describes the full upstream project. This export contains only the files needed for the Pi edition.
+We start with [MS43 Tuner at c2b186c](https://github.com/raph559/MS43_TUNER/tree/c2b186c267eef4d069f78fa51ace7731d53cfe45). The build keeps the original [licence](https://github.com/raph559/MS43_TUNER/blob/c2b186c267eef4d069f78fa51ace7731d53cfe45/LICENSE) and [notice](https://github.com/raph559/MS43_TUNER/blob/c2b186c267eef4d069f78fa51ace7731d53cfe45/NOTICE.md) in the source export and installed application. The original notice describes the full upstream project. This export contains only the files needed for the Pi edition.
 
 | File in the export | Pi integration |
 |---|---|
 | `MS43Logger.Core/BundledDefinitions.cs` | Select only the MS4X Dev Team’s MS43X001 ADX. The three Extended Log definitions with no stated licence are excluded. |
-| `MS43Logger.Core/LiveTuning/OverlayCatalogue.cs` | Load `definitions/ms43pi_overlay.json` generated from the firmware 0.4 byte map table. Keep upstream’s version-specific layouts, sparse VE zones and reserved IDs. |
+| `MS43Logger.Core/LiveTuning/OverlayCatalogue.cs` | Load `definitions/ms43pi_overlay.json` generated from the firmware 0.5 byte map table. Keep upstream’s version-specific layouts, sparse VE zones and reserved IDs. |
 | `MS43Logger.Core/Ds2Session.cs` | Use monotonic deadlines and [read buffered DS2 replies in blocks](https://github.com/raph559/MS43_TUNER/pull/11). The source patch is in `logger/ds2-block-reads.patch`. |
 | Desktop project, App, MainWindow and MapWindow resources | Preserve the assembly name and resource paths expected by the app host already installed on the Pi. |
 | `MS43Logger.AvaloniaApp/PiMaps.cs` | Read the active H4SW slot between samples and verify confirmed isolated bench selections. |
@@ -21,7 +21,7 @@ The export omits the upstream CLI, tests, scripts, documentation, overlay JSON a
 
 ## Live overlay map source
 
-The [firmware 0.4 byte map table](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/overlay/src/live_overlay_catalogue.inc#L1-L126) is copyright © 2026 [raph559](https://github.com/raph559), based on the [MS4X project’s MS43X001](https://github.com/ms4x-net/MS43X-Custom-Firmware). The [overlay licence](https://github.com/raph559/MS43X001_CUSTOM/blob/be10ec0755182f1d81e9765910aff7bb0c165f19/README.md#license) is GPL-3.0-only. The GPL text is included in `LICENSE`.
+The [firmware 0.5 byte map table](https://github.com/raph559/MS43X001_CUSTOM/blob/077c5de2f39ba8172ee52e33b1d14d9b138e6984/overlay/src/live_overlay_catalogue.inc#L1-L126) is copyright © 2026 [raph559](https://github.com/raph559), based on the [MS4X project’s MS43X001](https://github.com/ms4x-net/MS43X-Custom-Firmware). The [overlay licence](https://github.com/raph559/MS43X001_CUSTOM/blob/077c5de2f39ba8172ee52e33b1d14d9b138e6984/README.md#license) is GPL-3.0-only. The GPL text is included in `LICENSE`.
 
 On 16 December 2026 the MS43 Pi contributors extracted the table header and 124 unmodified rows into `logger/overlay_byte_maps.inc`, retaining the copyright notice and adding source information. Our generator converts the page and offset to a byte address and exports only the ID, name, address and byte count. Both source archives include the excerpt and generator. Run `python3 tools/overlay.py` from either archive’s root to print the generated JSON offline.
 
