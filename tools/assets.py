@@ -12,6 +12,21 @@ SHA = "32689f18d6abe96bc6530828a6bd0b9ae33bda07c083a6575ed255b5a8f2e903"
 URL = "https://registry.npmjs.org/@novnc/novnc/-/novnc-1.7.0.tgz"
 
 
+def allow_viewer_startup(module):
+    """Backport noVNC #2053 to 1.7.0. Android may never finish probing H.264."""
+    source = module.read_bytes()
+    blocking = b"supportsWebCodecsH264Decode = await _checkWebCodecsH264DecodeSupport();"
+    if source.count(blocking) != 1:
+        raise ValueError("Review noVNC browser startup before changing the pinned version")
+    module.write_bytes(source.replace(blocking, b"""// MS43 Pi, 2026-12-16. Adapted from zk-wz, https://github.com/novnc/noVNC/pull/2053
+// Let RFB start with the default encodings even if the optional codec probe hangs or rejects.
+_checkWebCodecsH264DecodeSupport().then((result) => {
+    supportsWebCodecsH264Decode = result;
+}).catch(() => {
+    supportsWebCodecsH264Decode = false;
+});"""))
+
+
 def main():
     archive = ROOT / ".build/novnc.tgz"
     archive.parent.mkdir(parents=True, exist_ok=True)
@@ -36,6 +51,7 @@ def main():
                 dest.write_bytes(tgz.extractfile(member).read())
     if not (OUT / "novnc/core/rfb.js").is_file():
         raise ValueError("Missing offline RFB modules")
+    allow_viewer_startup(OUT / "novnc/core/util/browser.js")
 
 
 if __name__ == "__main__":

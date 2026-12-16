@@ -2,6 +2,12 @@
 
 This is a development build. Standard verification ends with read-only checks. The [separate programming test](#authorized-spare-ecu-test) used one spare MS43 on a bench. No engine ran. These results establish communication and data integrity only.
 
+## Android viewer dev.9 · 16 December 2026
+
+The viewer in dev.8 waited for an optional H.264 decoder check before connecting to the Pi. With a simulated decoder that never finished, the packaged page in Chromium gave no response to the RFB greeting. The dev.9 page answered the same greeting while the decoder was still pending. The [noVNC backport](../notices/THIRD_PARTY.md#android-and-desktop-viewer) also handles a rejected check. Run `node --test tests/viewer_startup.mjs` after building the APK to exercise the generated module.
+
+Android 15 on an emulator accepted the signed dev.9 APK over dev.8. The signing certificate and permissions matched. The app retained the saved pairing and displayed the existing MS4X Flasher window on a virtual ARM Pi over simulated Bluetooth. This check covered the viewer only. It used no physical ECU or phone.
+
 ## Firmware 0.5 and Android Maps · 16 December 2026
 
 The [firmware v0.5.0 release](https://github.com/raph559/MS43X001_CUSTOM/releases/tag/v0.5.0) builds firmware 0.5 with three slots by default. Tuner uses the H4SW marker to distinguish it from single-map firmware 0.4. Both use overlay 11.1. The checks below use simulated ECU responses or emulated firmware. They provide no engine or vehicle validation. The physical ECU results further down this page are for earlier software.

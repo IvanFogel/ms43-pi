@@ -55,7 +55,7 @@ internal fun Credits(close: () -> Unit) {
                     item { Label("On the Pi") }
                     item { Detail("MS43 Tuner and MS43X001_CUSTOM by raph559. Three-slot switching by HRT Performance, integrated by IvanFogel. MS43X001, logging definition and optional MS4X Flasher by the MS4X Dev Team.") }
                     item { Label("On Android") }
-                    item { Detail("Remote desktop by noVNC and pako. QR scanning by ZXing and JourneyApps. Built with AndroidX, Jetpack Compose and Kotlin.") }
+                    item { Detail("Remote desktop by noVNC and pako. Android startup fix adapted from zk-wz’s noVNC pull request #2053. QR scanning by ZXing and JourneyApps. Built with AndroidX, Jetpack Compose and Kotlin.") }
                     item {
                         Secondary("Sources on GitHub ↗") {
                             val url = "https://github.com/IvanFogel/ms43-pi/blob/main/notices/THIRD_PARTY.md"

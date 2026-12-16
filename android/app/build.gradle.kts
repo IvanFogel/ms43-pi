@@ -12,8 +12,8 @@ android {
         applicationId = "net.ms43pi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.0-dev.8"
+        versionCode = 9
+        versionName = "1.0.0-dev.9"
         vectorDrawables.useSupportLibrary = true
     }
     buildFeatures { compose = true }

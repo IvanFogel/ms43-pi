@@ -8,7 +8,7 @@ Use a clean Linux x86-64 checkout with a case-sensitive filesystem and plenty of
 - Bash, Git, curl, a recent GNU coreutils, bsdtar, xz, cpio, kmod, e2fsprogs, squashfs-tools with tar and Zstandard support, QEMU system AArch64 with the virt and raspi3b machines, mtools and the device tree compiler tools. Use gpgv when refreshing the OS source pins.
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0) with the 10.0.16 runtime packs. This build used 10.0.405. NuGet lock files cover the Tuner projects. Use the same SDK for the closest match.
 - JDK 17, Android SDK platform 35 and Build Tools 35.0.0. Set ANDROID_HOME and put its build-tools/35.0.0 directory on PATH. The Gradle wrapper pins 8.11.1, the Android plugin is 8.9.2 and Kotlin is 2.1.10.
-- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg, ImageMagick 7, OpenSSH and PowerShell 7. Check the unittest report for skipped integration tests.
+- For the extended tests, install Xvnc from TigerVNC, xauth, dbus-run-session, zbarimg, ImageMagick 7, OpenSSH, Node.js 22.7+ and PowerShell 7. Check the unittest report for skipped integration tests.
 
 The build fetches pinned upstream software. The appliance itself works offline. Run commands at the root of the checkout. The paths in these instructions are relative to that directory.
 
@@ -17,6 +17,7 @@ The build fetches pinned upstream software. The appliance itself works offline. 
 ```sh
 python3 tools/tuner.py --host
 android/gradlew -p android :app:clean :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+node --test tests/viewer_startup.mjs
 bash tools/sign-test.sh
 ```
 
@@ -29,7 +30,7 @@ dotnet publish src/MS43Logger.AvaloniaApp -c Release -r linux-arm64 --self-conta
 
 The Tuner projects use a fixed informational version so .NET cannot append the surrounding Git checkout's revision. A separate build from the exported source reproduced both the core and desktop DLLs byte for byte. The kit records its integration, Tuner and overlay revisions in `image.json`.
 
-Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript and channel catalogue in the APK. No CDN is required. The signing helper creates or reuses a development-only identity under the current user's private XDG state directory, outside the project. It checks the signature, alignment and absence of INTERNET in the installed permissions. Keep the signing directory private. Keeping the same key allows an APK update over a previous build. A production signing identity is outside this kit.
+Gradle runs `tools/assets.py` to validate and bundle the pinned noVNC JavaScript and channel catalogue in the APK. The build applies [the Android startup fix](../notices/THIRD_PARTY.md#android-and-desktop-viewer) to the extracted noVNC module. The Node.js tests use that module with a stalled, rejected or absent video decoder. No CDN is required. The signing helper creates or reuses a development-only identity under the current user's private XDG state directory, outside the project. It checks the signature, alignment and absence of INTERNET in the installed permissions. Keep the signing directory private. Keeping the same key allows an APK update over a previous build. A production signing identity is outside this kit.
 
 ### Live overlay catalogue
 
